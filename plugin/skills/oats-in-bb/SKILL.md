@@ -55,9 +55,15 @@ agents, their homes, identities and mail are OATS's and aweb's.
 ## Where things are
 
 - The plugin's ONE entry in bb's navigation (named "OATS" unless the plugin's setting `title` names
-  it otherwise; bb's badge on it counts the agents that wait). It opens Automations; the tab strip at
-  the top of every page leads to the rest: Automations, Agents (the home), Souls, Capabilities,
-  Teams, Machines.
+  it otherwise; bb's badge on it counts the agents that wait). It opens **Agents**, ONE page of the
+  agents and the automations together; the tab strip at the top of every page leads to the rest:
+  Agents, Souls, Capabilities, Teams, Machines. There is no Automations tab.
+- The Agents page, top to bottom: one line that counts ("3 agents work · 1 needs you · 2 problems"),
+  **Needs you** (answer in the card), **Working**, **Problems** (one sentence and one act each: a
+  scheduler that is off, an agent that was lost, an automation that cannot run on this machine, a
+  run that failed), **Automations** (schedules and triggers in one list; a row's name opens the
+  automation's own page, its menu has Open, Run now, Turn on / Turn off), **Recent runs** (where
+  the setting `reports` is set) and **Idle**. A long list shows its first rows and "Show all N".
 - bb's own thread list: each agent is a bb thread in it. Only where the plugin's setting
   `threadList` is on does the plugin draw the sidebar itself: the workspace line, the agents as a
   tree (children under parents; one that waits carries its mark), the plugin's pages, then bb's
@@ -117,7 +123,8 @@ agents, their homes, identities and mail are OATS's and aweb's.
 
 ## Automations
 
-- **Automations** (sidebar, under Workspace) lists OATS's own schedules and triggers, local and
+- **Automations** (a section of the Agents page; a tab and a sidebar row of its own only where the
+  setting `threadList` is on) lists OATS's own schedules and triggers, local and
   from the workspace's members. They are the kernel's: never use bb's own automations for an OATS
   agent. What the page shows is `oats schedule list` and `oats trigger list`.
 - Rows are grouped by where they run: on the machine that holds the deployment (named by bb's

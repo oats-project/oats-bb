@@ -1,6 +1,7 @@
 // The home's slots: the agents' page (a tab of the plugin's one entry: app/entry) and the same
 // view as the fixed side-panel tab of an OATS agent's thread.
 import type { ExperimentalThreadTabProps, PluginAppBuilder } from "@get-bb/plugin-sdk/app";
+import { AgentsRoute } from "../agents";
 import { ownThreadList, registeredTitle } from "../mode";
 import { useOats } from "../oats";
 import { shownPage } from "../workspace/pages";
@@ -28,7 +29,8 @@ export function register(app: PluginAppBuilder): void {
     icon: ICON,
     path: "home",
     experimental_hideFromNavigation: true,
-    component: shownPage("home", HomePage),
+    // Where bb's own thread list stays (the default), the agents and the automations are ONE page (app/agents).
+    component: ownThreadList() ? shownPage("home", HomePage) : AgentsRoute,
     experimental_useBadge: useHomeBadge,
   });
   app.slots.experimental_tab({

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The release's default: bb's own thread list stays (the setting `threadList` is off), the plugin
-// has ONE entry in bb's navigation, named by the setting `title`, and it says nothing on a thread
-// it does not know to be an OATS agent's.
+// has ONE entry in bb's navigation, named by the setting `title`, which opens the Agents page (test/agents/),
+// and it says nothing on a thread it does not know to be an OATS agent's.
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { waitFor } from "@testing-library/react";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
@@ -58,37 +58,43 @@ test("what the settings say is kept for the window's next load, and a setting ba
   unset.unmount();
 });
 
-test("the entry opens Automations, under ONE strip of the six pages in their order; the strip is named by the title", async () => {
+test("the entry opens Agents, the ONE page of the agents and the automations, under a strip of five tabs named by the title", async () => {
   const app = await loadApp();
   const entry = app.navPanels.find((panel) => panel.id === "oats")!;
-  const slot = renderSlot<{ subPath: string }, Contract>(entry, { subPath: "" }, { rpc: handlers(), sidebarThreads: sidebarThreads(), settings: { title: "Octoagents" } });
-  await slot.findByTestId("oats-automations-page");
-  expect(tabsOf(slot.container)).toEqual([["Automations", "true"], ["Agents", "false"], ["Souls", "false"], ["Capabilities", "false"], ["Teams", "false"], ["Machines", "false"]]);
-  expect(slot.container.querySelector('[role="tablist"]')!.getAttribute("aria-label")).toBe("Octoagents");
-  (slot.getByTestId("oats-tab-home") as HTMLElement).click();
-  expect(slot.inspection.navigateCalls).toEqual([{ method: "toPluginPanel", path: "home" }]);
+  const slot = renderSlot<{ subPath: string }, Contract>(entry, { subPath: "" }, { rpc: handlers(), sidebarThreads: sidebarThreads(), settings: { title: "Octoaction" } });
+  await slot.findByTestId("oats-agents-page");
+  await slot.findByTestId("oats-agents-automations");
+  expect(tabsOf(slot.container)).toEqual([["Agents", "true"], ["Souls", "false"], ["Capabilities", "false"], ["Teams", "false"], ["Machines", "false"]]);
+  expect(slot.container.querySelector('[role="tablist"]')!.getAttribute("aria-label")).toBe("Octoaction");
+  (slot.getByTestId("oats-tab-souls") as HTMLElement).click();
+  expect(slot.inspection.navigateCalls).toEqual([{ method: "toPluginPanel", path: "souls" }]);
 });
 
-test("the entry opens the first page that is shown: the agents where Automations is not, a tab of the Workspace where neither is", async () => {
+test("the entry opens the first page that is shown: the agents alone where Automations is not, a tab of the Workspace where neither is", async () => {
   const app = await loadApp();
   const entry = app.navPanels.find((panel) => panel.id === "oats")!;
   const open = (pages: string) => renderSlot<{ subPath: string }, Contract>(entry, { subPath: "" }, { rpc: handlers(), sidebarThreads: sidebarThreads(), settings: { pages } });
   const agents = open("home, souls");
-  await agents.findByTestId("oats-home-page");
+  await agents.findByTestId("oats-agents-page");
   expect(tabsOf(agents.container)).toEqual([["Agents", "true"], ["Souls", "false"]]);
+  expect(agents.queryByTestId("oats-agents-automations")).toBeNull();
   agents.unmount();
   const teams = open("teams, machines");
   await teams.findByTestId("oats-teams-page");
   teams.unmount();
 });
 
-test("the agents' page carries the same strip, with Agents selected", async () => {
+test("the routes `home` and `automations` (with no row) are the same page, and neither is listed in bb's navigation", async () => {
   const app = await loadApp();
-  const home = app.navPanels.find((panel) => panel.id === "home")!;
-  expect(home.experimental_hideFromNavigation).toBe(true);
-  const slot = renderSlot<{ subPath: string }, Contract>(home, { subPath: "" }, { rpc: handlers(), sidebarThreads: sidebarThreads() });
-  await slot.findByTestId("oats-home-page");
-  await waitFor(() => expect(tabsOf(slot.container).map(([label, selected]) => `${label}:${selected}`)).toEqual(["Automations:false", "Agents:true", "Souls:false", "Capabilities:false", "Teams:false", "Machines:false"]));
+  for (const id of ["home", "automations"]) {
+    const panel = app.navPanels.find((candidate) => candidate.id === id)!;
+    expect(panel.experimental_hideFromNavigation).toBe(true);
+    const slot = renderSlot<{ subPath: string }, Contract>(panel, { subPath: "" }, { rpc: handlers(), sidebarThreads: sidebarThreads() });
+    await slot.findByTestId("oats-agents-page");
+    await waitFor(() => expect(tabsOf(slot.container).map(([label, selected]) => `${label}:${selected}`)).toEqual(["Agents:true", "Souls:false", "Capabilities:false", "Teams:false", "Machines:false"]));
+    slot.unmount();
+    resetApp();
+  }
 });
 
 async function visible(threadId: string): Promise<boolean> {

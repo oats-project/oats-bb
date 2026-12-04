@@ -11,7 +11,7 @@ import { shown } from "../ui/text";
 import { Button, Loading, Mark, Notice, Page, Tabs } from "../ui";
 import type { TabItem } from "../ui";
 import { useTitle } from "../mode";
-import { pageMarkOf, STRIP, usePagesShown } from "./pages";
+import { pageMarkOf, stripNow, tabShown, usePagesShown } from "./pages";
 import type { StripTab } from "./pages";
 
 /** The mark a feature gave its page (Automations: a run failed), on that page's tab. Drawn only while the page is shown. */
@@ -48,7 +48,7 @@ export function Frame({ tab, testId, found, gap = "gap-3", children }: { tab: St
   // The Teams tab is marked while the default team has no address: nothing can be spawned until it has one (the Desktop's dot on that tab).
   const blocked = (useRead("teams", { enabled: counted && pages.has("teams") }).data?.problems ?? []).some((problem) => problem.code === TEAM_UNMAPPED && problem.isDefault);
   const counts: Partial<Record<StripTab, number | undefined>> = { souls, capabilities };
-  const tabs: TabItem<StripTab>[] = STRIP.filter((page) => pages.has(page.path)).map((page) => {
+  const tabs: TabItem<StripTab>[] = stripNow().filter((page) => tabShown(pages, page.path)).map((page) => {
     const n = counts[page.path];
     const useMark = pageMarkOf(page.path);
     const narrowed = page.path === tab && found !== undefined && n !== undefined && found !== n;

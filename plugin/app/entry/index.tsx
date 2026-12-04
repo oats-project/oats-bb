@@ -1,6 +1,7 @@
 // The plugin's ONE entry in bb's navigation. Its name is the setting `title` (app/mode.ts). It
-// opens the first page the setting `pages` shows, in the strip's order (Automations, then the
-// agents, then Souls, Capabilities, Teams, Machines); the strip at the top of each page leads to
+// opens the first page the setting `pages` shows, in the strip's order: Agents (the ONE page of the
+// agents and the automations, app/agents/; with the plugin's own thread list, Automations and then
+// the home), then Souls, Capabilities, Teams, Machines. The strip at the top of each page leads to
 // the others, each at its own route.
 import type { ComponentType } from "react";
 import type { PluginAppBuilder, PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
@@ -8,7 +9,9 @@ import { AutomationsPage } from "../automations/Page";
 import { HomePage, useHomeBadge } from "../home/Home";
 import { registeredTitle } from "../mode";
 import { CapabilitiesPage, MachinesPage, TeamsPage } from "../workspace/Lists";
-import { shownPage, STRIP, usePagesShown, WORKSPACE } from "../workspace/pages";
+import { AgentsRoute } from "../agents";
+import { ownThreadList } from "../mode";
+import { shownPage, stripNow, tabShown, usePagesShown, WORKSPACE } from "../workspace/pages";
 import type { StripTab } from "../workspace/pages";
 import { SoulsPage } from "../workspace/Souls";
 
@@ -30,7 +33,7 @@ function Entry(props: PluginNavPanelProps) {
   const pages = usePagesShown();
   // Not known until bb has read the settings: nothing is drawn till then, never one page and then another.
   if (!pages.known) return null;
-  const first = STRIP.find((page) => pages.has(page.path));
+  const first = stripNow().find((page) => tabShown(pages, page.path));
   if (first === undefined) {
     return (
       <p data-testid="oats-no-pages" className="p-4 text-sm text-foreground">
@@ -38,7 +41,7 @@ function Entry(props: PluginNavPanelProps) {
       </p>
     );
   }
-  const First = PAGE[first.path];
+  const First = first.path === "home" && !ownThreadList() ? AgentsRoute : PAGE[first.path];
   return <First {...props} subPath="" />;
 }
 

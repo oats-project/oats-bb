@@ -63,7 +63,7 @@ type Ready = Extract<Oats, { phase: "ready" }>;
  * Where an agent opens: its bb thread, or, for an agent with none (on tmux, or its thread gone), its
  * own page. The roster comes from the one `useOats` of the view: a second call would read it again.
  */
-function useOpen(oats: Ready): (entry: Entry) => { href?: string; /** where a press leads: a thread of bb's (the agent's own, or its archived one), or the agent's page */ leads: "thread" | "page"; onClick(event: React.MouseEvent): void } {
+export function useOpen(oats: Ready): (entry: Entry) => { href?: string; /** where a press leads: a thread of bb's (the agent's own, or its archived one), or the agent's page */ leads: "thread" | "page"; onClick(event: React.MouseEvent): void } {
   const navigate = useBbNavigate();
   const outside = outsideOf(oats);
   return (entry) => {
@@ -86,7 +86,7 @@ function useOpen(oats: Ready): (entry: Entry) => { href?: string; /** where a pr
 }
 
 /** An agent's name as words, opening it: a link to its thread, or a button to its page. */
-function AgentName({ entry, oats, testId }: { entry: Entry; oats: Ready; testId: string }) {
+export function AgentName({ entry, oats, testId }: { entry: Entry; oats: Ready; testId: string }) {
   const open = useOpen(oats)(entry);
   const name = agentName(entry.agent.instance);
   // The name in its weight is the link, as a row's name is in bb's own lists: no underline at rest; it shows on
@@ -104,7 +104,7 @@ function AgentName({ entry, oats, testId }: { entry: Entry; oats: Ready; testId:
 }
 
 /** The lifecycle's own word for the act that starts an agent ("Start…": it opens that act's dialog). */
-const START = ACTS.find((each) => each.verb === "start")!.button;
+export const START = ACTS.find((each) => each.verb === "start")!.button;
 
 /** How a card is answered: what the agent asks decides what the card offers (`offer`, below). */
 type Offer = "stopped" | "unreachable" | "choices" | "in-thread" | "reply" | "elsewhere";
@@ -191,7 +191,7 @@ function Reply({ name, text, onText, busy, sending, held, said, onSend }: { name
  * that feature's notice, with its Stop and Start (the lifecycle's own dialogs), and the way to its
  * thread. No choice and no reply: a message is what put it outside OATS.
  */
-function OutsideCard({ entry, oats, held }: { entry: Entry; oats: Ready; held: boolean }) {
+export function OutsideCard({ entry, oats, held }: { entry: Entry; oats: Ready; held: boolean }) {
   // (Asked of the roster this card is drawn from, never by a read of its own: a card that mounts must not read OATS again.)
   useActed();
   const reading = readingNow(oats, entry.agent.instance);
@@ -225,7 +225,7 @@ function OutsideCard({ entry, oats, held }: { entry: Entry; oats: Ready; held: b
   );
 }
 
-function NeedsYouCard({ entry, oats, held }: { entry: Entry; oats: Ready; held: boolean }) {
+export function NeedsYouCard({ entry, oats, held, who = null }: { entry: Entry; oats: Ready; held: boolean; /** the person the agent works for, where a run report names one: said under its name ("For Joan") */ who?: string | null }) {
   // (Asked of the roster this card is drawn from, never by a read of its own: a card that mounts must not read OATS again.)
   useActed();
   const reading = readingNow(oats, entry.agent.instance);
@@ -404,6 +404,11 @@ function NeedsYouCard({ entry, oats, held }: { entry: Entry; oats: Ready; held: 
             {offer === "in-thread" && answered === null ? ANSWER : OPEN}
           </Button>
         </div>
+        {who === null ? null : (
+          <p data-testid="oats-needs-for" className="m-0 text-xs text-muted-foreground">
+            {`For ${shown(who)}`}
+          </p>
+        )}
         {waitInline ? null : wait}
         {drawsBoard ? null : asks}
         {detail === null ? null : (
@@ -689,7 +694,7 @@ function AgentRow({ entry, oats, testId, stateToo = false }: { entry: Entry; oat
  * Whether the roster's row of this agent says "Lost" (its session was lost: nobody stopped it): the row's own words,
  * asked as the sidebar asks them (`rowParts`, `rowWords`), so the home's list and the roster never disagree on who is in it.
  */
-const isLost = (entry: Entry, oats: Ready): boolean => rowWords(entry.status.word, entry.status.state, rowParts(outsideOf(oats).of(entry.agent), entry.status.state).note).state === LOST_WORD;
+export const isLost = (entry: Entry, oats: Ready): boolean => rowWords(entry.status.word, entry.status.state, rowParts(outsideOf(oats).of(entry.agent), entry.status.state).note).state === LOST_WORD;
 
 /**
  * One agent whose session was lost, under the heading that says so: its name, its soul and where it is, and the act
@@ -835,7 +840,7 @@ function EveryAgent({ made, oats, onBack }: { made: Board; oats: Ready; onBack: 
  * roster proves `oats` runs, and the kernel refuses a spawn it cannot make). OATS that cannot be
  * run at all is the roster's notice.
  */
-function CliNotice({ cli, checking, failure, onCheck }: { cli: Cli | undefined; checking: boolean; failure: string | null; onCheck: () => void }) {
+export function CliNotice({ cli, checking, failure, onCheck }: { cli: Cli | undefined; checking: boolean; failure: string | null; onCheck: () => void }) {
   if (cli === undefined || cli.state === "tested" || cli.state === "newer") return null;
   // A check that failed leaves the notice as it was, and says so: a press is never silent.
   const failed =

@@ -91,7 +91,7 @@ test("a person archives in bb the thread of an agent that runs: one notification
   expect(refreshes(slot)).toBe(2);
   const toast = notified()[0]!;
   // A warning, not a failure: it stays until dismissed (`unknown`), with one button.
-  expect(toast).toMatchObject({ tone: "unknown", title: "Redesign ui lead may still run.", lines: [] });
+  expect(toast).toMatchObject({ tone: "unknown", title: "Redesign ui lead may still run.", lines: ["Its thread was archived or deleted in bb while it ran. That does not stop the agent."] });
   expect(toast.open!.label).toBe("Stop…");
   expect(asked()).toBeNull();
   act(() => toast.open!.run());

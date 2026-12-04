@@ -49,7 +49,7 @@ empty and Spawn shows the kernel's refusal (`E_BAD_ARGS: --backend must be tmux`
 | `deployment` | `""` | The deployment directory. Empty: the plugin walks up from each bb project's root on the machine to the first directory that holds `oats-local.yaml`. |
 | `oatsBin` | `""` | An absolute path to `oats`. Empty: `oats` on the PATH of the machine's login shell. |
 | `host` | `""` | The bb machine (its name or id) that holds the homes. Empty: the server's only machine. |
-| `pages` | `"automations, home, souls, capabilities, teams, machines"` | The plugin's pages that are shown, by id (empty: the default, all six), with commas or spaces between them: `automations`, `home` (the agents), `souls`, `capabilities`, `teams`, `machines`. They are the tabs of ONE strip at the top of every page, in that order; the plugin's one entry in bb's navigation opens the first that is shown. A page that is not shown has no tab, no mark, no link to it from the thread's row, and its path answers "This page is not shown in this release of the OATS plugin." with the way back. The pattern book (`/plugins/oats/patterns`) is no page of this list: no link leads to it, and its path answers under every value, for the checks that draw it. Changing `pages` reads nothing again: the roster stays as it is. The home's own route answers under every value. |
+| `pages` | `"automations, home, souls, capabilities, teams, machines"` | The plugin's pages that are shown, by id (empty: the default, all six), with commas or spaces between them: `automations`, `home` (the agents), `souls`, `capabilities`, `teams`, `machines`. By default `home` and `automations` are ONE page and one tab, Agents: `home` shows its agents, `automations` its automations, problems and runs. The others are the tabs of the strip at the top of every page, in that order; the plugin's one entry in bb's navigation opens the first that is shown. (With `threadList` on, Automations and Agents are two tabs, as in 0.8.0.) A page that is not shown has no tab, no mark, no link to it from the thread's row, and its path answers "This page is not shown in this release of the OATS plugin." with the way back. The pattern book (`/plugins/oats/patterns`) is no page of this list: no link leads to it, and its path answers under every value, for the checks that draw it. Changing `pages` reads nothing again: the roster stays as it is. The home's own route answers under every value. |
 | `title` | `"OATS"` | The plugin's name in bb: its one entry in bb's navigation, the thread tab of an agent, and the name of its tab strip. One line, 40 characters at most; empty is the default. bb takes a navigation entry's name once, when its window loads, before it has read the settings: a window keeps the name it last read (in the browser's storage) and registers with it at its next load, so **a change shows in the navigation after the window is loaded once more**. Inside the plugin's pages it shows at once. |
 | `threadList` | `false` | Whether the plugin draws the sidebar's thread list itself ("The sidebar's thread list"). Off, the default: bb's own thread list stays as it is, and the agents are bb threads in it. Like `title`, it is read by a window for its NEXT load. |
 | `reports` | `""` | The command namespace of a capability that keeps **run reports**: what each run of a schedule or a trigger did, for whom, and how it ended. Automations then shows them on its rows ("Run reports", under Automations, has the contract). It must match `^[a-z][a-z0-9-]{0,40}$` and be no command of OATS itself; anything else is said on the Automations page as a settings problem and reaches no process. Empty: no reports are read, no process runs for them, and nothing of them is drawn. Changing it reads no roster again: the next read of the lists is made under the new value. |
@@ -102,12 +102,12 @@ cleanup is incomplete, the kernel kept the home and its lines say what is left) 
 By default the plugin is quiet. It adds:
 
 - **One entry in bb's navigation**, named by the setting `title` ("OATS"), with a count when agents
-  need you. It opens the first page that is shown: Automations, unless the setting `pages` leaves it
-  out. Every page of the plugin has ONE tab strip at its top: **Automations**, **Agents** (the home),
-  **Souls**, **Capabilities**, **Teams**, **Machines**. A tab is a route of its own
-  (`/plugins/oats/automations`, `/plugins/oats/home`, `/plugins/oats/souls`, …); the entry's own
-  route is `/plugins/oats/oats`. The Automations tab carries a dot while a schedule's last run
-  failed. Under Automations the strip shows no counts: that page reads its two lists and nothing else.
+  need you. It opens **Agents**: ONE page of the agents and the automations together ("The Agents
+  page", below). Every page of the plugin has ONE tab strip at its top: **Agents**, **Souls**,
+  **Capabilities**, **Teams**, **Machines**. There is no Automations tab: the automations are a
+  list of the Agents page, and one automation's own page opens from its row. A tab is a route of
+  its own (`/plugins/oats/home`, `/plugins/oats/souls`, …); the entry's own route is
+  `/plugins/oats/oats`, and `/plugins/oats/automations` with no row in it is the Agents page too.
 - **On an OATS agent's thread only**: the status line under the thread's header, the plugin's tab in
   the side panel (the agent's panel), and the OATS entries of the thread's menu. On a thread that is
   no agent's the plugin draws nothing, and while OATS cannot be read it says nothing on any thread
@@ -610,9 +610,47 @@ answer it, the Start dialog has no carry-on line), bb's reason (the event's `dat
   cannot resolve it). The kernel's row of that home is recorded
   (`test/fixtures/outside/status-failed-at-start.json`): a lost session's row.
 
+## The Agents page
+
+Where bb's own thread list stays (the default: the setting `threadList` is off), the plugin's first
+page is **Agents** (`/plugins/oats/oats`, `/plugins/oats/home`): the agents and the automations on
+ONE page, in the order a person needs them. It replaces the home and the Automations list there;
+with `threadList` on, both are as "The home" and "Automations" describe them.
+
+| Part | What it shows |
+| --- | --- |
+| the first line | "3 agents work · 1 needs you · 2 problems". A part that counts nothing is left out; with nothing at all, "Nothing is running". **New agent** is beside it |
+| **Needs you** N | first on the page. Each agent that waits for you: its name, who it works for ("For Jonathan", where a run report says so), how long it has waited, the question, and the answer's box right there (the home's card) |
+| **Working** N | one row an agent: name, soul, who it works for, what it does now, for how long. The first 6, then "Show all N" |
+| **Problems** N | each problem is ONE sentence and ONE act, and the things that were chips, notices and words on rows are here and nowhere else: "Nothing scheduled runs: the scheduler is off on this machine" (Turn on), "Release check does not run: this machine does not trust it yet" (Open), "Hourly check did not start" (Run again), "Nightly digest failed" (Run again), "Brief writer trial was lost while it waited for an answer" with the question under it (Start…) |
+| **Automations** N | ONE list of the schedules and the triggers, what is not right first: failed, needs you, running, on, another machine's, off. A row: a dot, the name in words with its description under it, when it runs in words ("Weekdays 09:00", "On pull request opened"; never the cron), for whom its last reported run was, the last run ("Today 09:02 · Done"), and one menu: Open, Run now, Turn on or Turn off. The first 12, then "Show all N"; a search box from 12 rows |
+| **Recent runs** | the run reports, newest first, where the setting `reports` names a capability: what ran, for whom, what it said in one line, when, how it ended. The first 8, then "Show all N" |
+| **Idle** N | the agents that do nothing now; the first 4, then "Show all N" |
+
+Rules the page keeps: a name is words, never an id ("Weekly churn brief" for
+`octolens-oats/weekly-churn-brief`; the id is the name's tooltip); a machine is named only in a
+problem's sentence; colour is the state's dot and nothing else; an unknown value is a dash; a read
+that failed is one line with Retry, and the agents stay on the page while the automations cannot be
+read. A row's name opens the automation's own page (`/plugins/oats/automations/<kind>/<id>`, as
+"Automations" describes it), which keeps the strip with Agents selected and leads back here.
+
+What is a problem: a scheduler that is off while a schedule waits on it; an agent whose session was
+lost, failed or cannot be reached; an automation that is on and cannot run on this machine (its file
+cannot be read, its definition is not valid, the machine does not trust it, the machine is signed in
+to GitHub as another account, the machine has no name in OATS); and the newest run of an automation
+(or of an agent started by hand) that failed, was blocked or ended without a report in the last
+seven days. An automation that is off, or that another machine runs, is no problem: it is a quiet
+row at the list's end.
+
+The setting `pages` still decides what is on it: without `automations` the page shows the agents
+alone (and reads no automation); without `home` it shows the automations, the problems and the runs
+alone; with neither, the entry opens the first tab that is shown. The rules are
+`app/agents/model.ts` (pure, tested in `test/agents/model.test.ts`); the page is
+`app/agents/Page.tsx`.
+
 ## The home
 
-The OATS home (the **Agents** tab of the plugin's pages, `/plugins/oats/home`; the plugin's entry in
+The OATS home (with `threadList` on: the **Agents** tab of the plugin's pages, `/plugins/oats/home`; by default the Agents page above takes its place; the plugin's entry in
 bb's navigation carries its count when agents need you; where the plugin draws the sidebar's thread
 list, the same view is the plugin's tab of a thread that is no agent's) is
 the OATS Desktop's Home: what needs you first, then what you have.
@@ -1274,7 +1312,7 @@ part, no "by", no groups), never a guess.
 
 ## Automations
 
-**Automations** (the first tab of the plugin's pages, and what its entry in bb's navigation opens; `/plugins/oats/automations`) shows OATS's
+**Automations** (`/plugins/oats/automations`; by default its list is the Automations section of the Agents page, "The Agents page" above, and this page is what a row there opens; with `threadList` on it is a tab of its own, with the list below) shows OATS's
 own schedules and triggers: the ones this deployment holds and the ones the workspace's members
 share through Git. They are the kernel's (`oats schedule …`, `oats trigger …`): the plugin is a
 front for them and never uses bb's own automations. The page is the OATS Desktop's Automations

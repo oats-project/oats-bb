@@ -6,12 +6,22 @@
 
 - **The plugin is quiet by default.** It no longer takes bb's sidebar, and it adds nothing to a thread that is no OATS agent's.
   - bb's own thread list stays. The plugin's thread list (the agents as a tree) is now behind the new setting `threadList`, off by default.
-  - bb's navigation has ONE entry of the plugin. It opens Automations, and one tab strip at the top of every page leads to the rest: Automations, Agents (the home), Souls, Capabilities, Teams, Machines.
+  - bb's navigation has ONE entry of the plugin. It opens Agents, and one tab strip at the top of every page leads to the rest: Agents, Souls, Capabilities, Teams, Machines.
   - The new setting `title` names that entry (default "OATS").
   - `title` and `threadList` are read by a window for its next load: a change of either shows after bb's window is loaded once more.
-  - The default of `pages` is now all six pages, Automations first.
+  - The default of `pages` is now all six ids; `home` and `automations` are the two halves of the Agents page.
   - The plugin's tab in a thread's side panel is on an agent's thread only. While OATS cannot be read, a thread's header and menu say nothing of it; the plugin's pages say it.
   - With `threadList` on, the sidebar, the tab on every thread and the notices on every thread are as they were in 0.8.0.
+
+- **Agents: one page of the agents and the automations.** Where bb's own thread list stays (the default), the plugin's first page is Agents, and there is no Automations tab.
+  - It starts with one line: "3 agents work · 1 needs you · 2 problems".
+  - Then, in this order: **Needs you** (answered in place), **Working**, **Problems**, **Automations**, **Recent runs**, **Idle**. A long list shows its first rows and "Show all N".
+  - A problem is one sentence with one act: "Nothing scheduled runs: the scheduler is off on this machine", "Release check does not run: this machine does not trust it yet", "Brief writer trial was lost while it waited for an answer". The chips and words they replace ("Scheduler off", "Needs attention here", "Off here", "Not trusted here") are not on this page.
+  - The automations are one list, schedules and triggers together, what is not right first. A row says when it runs in words (never the cron), for whom, and how its last run ended; its one menu has Open, Run now, Turn on or Turn off. A row's name opens the automation's own page.
+  - Names are words, never ids ("Weekly churn brief").
+  - `pages` still decides: `home` shows the page's agents, `automations` its automations.
+  - With `threadList` on, the home and the Automations page are as they were.
+  - The notice "<Name> may still run." now says why it is there: "Its thread was archived or deleted in bb while it ran. That does not stop the agent."
 
 - **Run reports on Automations.** The kernel says that a run was launched, never what it did, for whom, or whether it worked. A workspace whose capability keeps that record can now show it in bb.
   - Set the new setting `reports` to that capability's command namespace. Empty, the default, nothing changes: no process runs and nothing new is drawn.

@@ -1,7 +1,11 @@
 // Automations' slots: the page, and its row in the "oats" block at the top of the plugin's thread
 // list, which carries a mark while a schedule's last run failed. Like the workspace's pages it
 // stays out of bb's own navigation. The components are in this directory.
+// Where bb's own thread list stays (the default) the list is a section of the Agents page
+// (app/agents/): this route then draws one automation's page, and that page where it names none.
 import type { PluginAppBuilder } from "@get-bb/plugin-sdk/app";
+import { AutomationRoute } from "../agents";
+import { ownThreadList } from "../mode";
 import { addPageLink, shownPage } from "../workspace/pages";
 import { AutomationsPage, PATH } from "./Page";
 import { useFailedRunMark } from "./read";
@@ -10,6 +14,12 @@ import { useFailedRunMark } from "./read";
 const ICON = "Clock";
 
 export function register(app: PluginAppBuilder): void {
+  // Where bb's own thread list stays (the default) the lists are on the Agents page (app/agents): this route is one
+  // automation's own page, and with no row named it is that page. No tab of its own, so no mark of its own: what failed is under Problems there.
+  if (!ownThreadList()) {
+    app.slots.navPanel({ id: "automations", title: "Automations", icon: ICON, path: PATH, experimental_hideFromNavigation: true, component: AutomationRoute });
+    return;
+  }
   app.slots.navPanel({ id: "automations", title: "Automations", icon: ICON, path: PATH, experimental_hideFromNavigation: true, component: shownPage(PATH, AutomationsPage) });
   addPageLink({ path: PATH, title: "Automations", useMark: useFailedRunMark });
 }

@@ -10,6 +10,7 @@ import type { AutomationKind, AutomationRow, RunReport, TriggerStatus } from "..
 import { attempt, errorMessage, useRead } from "../store";
 import type { Contract, Result } from "../store";
 import { HELD_REASON, isUnreadable, Unreadable } from "../roster/unreadable";
+import { ownThreadList } from "../mode";
 import { Frame } from "../workspace/Workspace";
 import { useActs } from "./acts";
 import { HereContext } from "./here";
@@ -191,7 +192,10 @@ export function AutomationsPage({ subPath }: PluginNavPanelProps) {
   const capabilities = useRead("capabilities", { live: false, enabled: sourced }).data?.capabilities;
   const canOpenCapability = useCallback((name: string) => (capabilities ?? []).filter((capability) => capability.id === name).length === 1, [capabilities]);
   const onOpenCapability = useCallback(() => navigate.toPluginPanel("capabilities"), [navigate]);
-  const onOpen = useCallback((id: string | null) => navigate.toPluginPanel(PATH, { subPath: subPathOf(kind, id) }), [kind, navigate]);
+  // Where bb's own thread list stays, the lists are on the Agents page (app/agents): this page is one row's own, and its way back leads there.
+  const onePage = !ownThreadList();
+  const toList = useCallback((of: AutomationKind) => (onePage ? navigate.toPluginPanel("home") : navigate.toPluginPanel(PATH, { subPath: subPathOf(of) })), [onePage, navigate]);
+  const onOpen = useCallback((id: string | null) => (id === null ? toList(kind) : navigate.toPluginPanel(PATH, { subPath: subPathOf(kind, id) })), [kind, navigate, toList]);
 
   const descriptions = read.data?.oats?.features.includes("automation-descriptions") ?? false;
   const list = reads[kind].list;
@@ -221,13 +225,13 @@ export function AutomationsPage({ subPath }: PluginNavPanelProps) {
       };
     },
     onRemoved: (row) => {
-      if (openId === row.id) navigate.toPluginPanel(PATH, { subPath: subPathOf(row.kind) });
+      if (openId === row.id) toList(row.kind);
     },
   });
 
   return (
     <HereContext.Provider value={here}>
-    <Frame tab="automations" testId="oats-automations-page" gap="gap-4">
+    <Frame tab={onePage ? "home" : "automations"} testId="oats-automations-page" gap="gap-4">
       {acts.dialog}
       <View
         rowActs={acts}

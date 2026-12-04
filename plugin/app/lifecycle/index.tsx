@@ -20,7 +20,7 @@ import { ActsOverlay, openAct, useActsBusy } from "./acts";
 import { lookForLeft } from "./left";
 import { notify } from "../ui";
 import { agentName, STATE } from "../ui/words";
-import { cannotAct, failedAct, MAY_STILL_RUN_ACT, mayStillRun, NO_TARGET } from "./words";
+import { cannotAct, failedAct, MAY_STILL_RUN_ACT, MAY_STILL_RUN_WHY, mayStillRun, NO_TARGET } from "./words";
 import type { Verb } from "./words";
 
 export { askPlan, asked, openAct, run } from "./acts";
@@ -234,7 +234,7 @@ function Overlay() {
           },
           () => null,
         ),
-      tell: (instance) => notify({ tone: "unknown", title: mayStillRun(instance), open: { label: MAY_STILL_RUN_ACT, run: () => openAct("stop", instance) } }),
+      tell: (instance) => notify({ tone: "unknown", title: mayStillRun(instance), lines: [MAY_STILL_RUN_WHY], open: { label: MAY_STILL_RUN_ACT, run: () => openAct("stop", instance) } }),
     });
   });
   return <ActsOverlay />;

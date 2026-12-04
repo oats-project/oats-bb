@@ -7,6 +7,7 @@ import type { ComponentType } from "react";
 import { useBbNavigate, useSettings } from "@get-bb/plugin-sdk/app";
 import type { BbNavigate } from "@get-bb/plugin-sdk/app";
 import { DEFAULT_PAGES } from "../../model/pages";
+import { ownThreadList } from "../mode";
 
 export { DEFAULT_PAGES };
 
@@ -25,6 +26,20 @@ export type WorkspaceTab = (typeof PAGES)[number]["path"];
  */
 export const STRIP = [{ path: "automations", title: "Automations" }, { path: "home", title: "Agents" }, ...PAGES] as const;
 export type StripTab = (typeof STRIP)[number]["path"];
+/**
+ * The strip where bb's own thread list stays (the default: app/mode.ts): Agents, then the
+ * Workspace page's four. The agents and the automations are ONE page there (app/agents), so the
+ * strip has no tab of the automations' own.
+ */
+export const QUIET_STRIP = [{ path: "home", title: "Agents" }, ...PAGES] as const;
+/** The strip this window draws. */
+export const stripNow = (): readonly { path: StripTab; title: string }[] => (ownThreadList() ? STRIP : QUIET_STRIP);
+/**
+ * Whether a tab of the strip is shown. Where the agents and the automations are one page, that
+ * page is shown while the setting `pages` shows either of them (`home`: its agents; `automations`:
+ * its automations and their runs).
+ */
+export const tabShown = (pages: { has(id: string): boolean }, path: StripTab): boolean => pages.has(path) || (!ownThreadList() && path === "home" && pages.has("automations"));
 /** The Workspace page itself: its route opens the first tab that is shown. */
 export const WORKSPACE = { path: "workspace", title: "Workspace" } as const;
 
@@ -112,7 +127,7 @@ function Open<Props extends object>({ path, Page, props }: { path: string; Page:
 }
 
 /** What the path of a page that is not shown answers: that it is not shown, and the way back. */
-function NotShown({ path }: { path: string }) {
+export function NotShown({ path }: { path: string }) {
   const navigate = useBbNavigate();
   const home = usePageShown("home");
   return createElement(

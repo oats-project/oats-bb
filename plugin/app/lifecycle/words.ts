@@ -527,6 +527,8 @@ export const SHOW_RESULT = "Show result";
  * (app/lifecycle/left.ts): bb stopped nothing OATS knows of. Its one button opens the Stop dialog.
  */
 export const mayStillRun = (instance: string): string => `${agentName(instance)} may still run.`;
+/** Why, under it: what happened, and that it stopped nothing (the toast alone read as an alarm about a healthy agent: Joan, 4 Dec 2026). */
+export const MAY_STILL_RUN_WHY = "Its thread was archived or deleted in bb while it ran. That does not stop the agent.";
 export const MAY_STILL_RUN_ACT = "Stop…";
 export function toasted(verb: Verb, outcome: Outcome, threadless = false): { plain: boolean; tone: Outcome["tone"]; title: string; lines: string[] } {
   // `threadless`: a start or a restart of an agent with no bb thread (on tmux). Its result says where it runs, with

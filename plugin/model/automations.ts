@@ -24,3 +24,53 @@ export const eventWords = (value: unknown): string | null => displayLine(value)?
 export const DESCRIPTION_MAX = 200;
 export const descriptionValid = (value: string): boolean => [...value].length <= DESCRIPTION_MAX && !/[\p{Cc}\u2028\u2029]/u.test(value);
 export const DESCRIPTION_RULE = `A summary is one line of up to ${DESCRIPTION_MAX} characters, without control characters.`;
+
+// ---- run reports (contract/automations.ts `runReport`; README "Run reports") ----
+/** What the rules below read of a report: the contract's `RunReport` has these. */
+type Reported = {
+  automation: { kind: "schedule" | "trigger" | null; id: string | null; qualifiedId: string | null } | null;
+  startedAt: string;
+  endedAt: string | null;
+  outcome: "ok" | "failed" | "blocked" | null;
+  waiting: { since: string | null; text: string | null } | null;
+};
+
+/** A report's state for display: how the run ended, or what is so of one that says no outcome. */
+export type ReportState = "ok" | "failed" | "blocked" | "waiting" | "unreported" | "running";
+/**
+ * The one rule: the outcome when the report has one; else the run needs an answer while it waits
+ * and has not ended; else it ended without a report; else it is running.
+ */
+export function reportState(report: Pick<Reported, "outcome" | "waiting" | "endedAt">): ReportState {
+  if (report.outcome !== null) return report.outcome;
+  if (report.waiting !== null && report.endedAt === null) return "waiting";
+  return report.endedAt !== null ? "unreported" : "running";
+}
+
+/**
+ * Whether a report is of this row: its automation's `qualifiedId` is the row's id; or, where that
+ * holds no slash (or is missing), its `id` is a local row's (`local/<id>`). A report that names a
+ * kind is never another kind's row (a schedule and a trigger may share an id); one that names no
+ * automation (a person started the run) is no row's.
+ */
+export function reportIsOf(report: Pick<Reported, "automation">, row: { kind: "schedule" | "trigger"; id: string }): boolean {
+  const automation = report.automation;
+  if (automation === null) return false;
+  if (automation.kind !== null && automation.kind !== row.kind) return false;
+  if (automation.qualifiedId !== null && automation.qualifiedId === row.id) return true;
+  return (automation.qualifiedId === null || !automation.qualifiedId.includes("/")) && automation.id !== null && row.id === `local/${automation.id}`;
+}
+
+/** When a run started, for sorting: one that cannot be read sorts last. */
+const started = (report: Pick<Reported, "startedAt">): number => {
+  const at = Date.parse(report.startedAt);
+  return Number.isFinite(at) ? at : -Infinity;
+};
+/** Reports newest started first, whatever order they came in. A new array. */
+export const newestFirst = <Report extends Pick<Reported, "startedAt">>(reports: readonly Report[]): Report[] => [...reports].sort((a, b) => started(b) - started(a) || 0);
+
+/** How many reports a row's page lists. */
+export const REPORTS_SHOWN = 20;
+/** The reports of one row, newest first. */
+export const reportsOf = <Report extends Reported>(reports: readonly Report[], row: { kind: "schedule" | "trigger"; id: string }): Report[] =>
+  newestFirst(reports.filter((report) => reportIsOf(report, row)));

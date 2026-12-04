@@ -4,7 +4,7 @@
 // (awebai/oats packages/desktop/renderer/views/automations.mjs at a4a43220).
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import type { AutomationHost, AutomationProblem, AutomationRow, AutomationRun, TriggerStatus } from "../../contract/automations";
+import type { AutomationHost, AutomationProblem, AutomationRow, AutomationRun, RunReport, TriggerStatus } from "../../contract/automations";
 import { cleanLine, displayLine, shown, shownBlock } from "../ui/text";
 import { readAge } from "../ui/words";
 import { Button, Card, Disclosure, Empty, Lines, Notice, Section, Toned } from "../ui";
@@ -13,6 +13,7 @@ import { RunningContext, useHere } from "./here";
 import { OriginTag, StateTags } from "./List";
 import { FactList, Quote, Tokens } from "./parts";
 import type { FactRow, QuoteLine } from "./parts";
+import { ReportsCard } from "./Reports";
 import {
   capabilitySource,
   causeWords,
@@ -569,9 +570,11 @@ export type DetailProps = {
   /** Beside the name (the on/off switch), and under "No summary" (Edit summary). */
   identityAction?: ReactNode;
   summaryAction?: ReactNode;
+  /** This row's run reports, newest first, where the setting `reports` names a capability and they were read; null or absent: no card. */
+  reports?: readonly RunReport[] | null;
 };
 
-export function Detail({ row, host, now, running = true, status, statusFailure = null, onBack, onOpenFile, hostId = null, canOpenCapability, onOpenCapability, actions, runStateAction, answers, identityAction, summaryAction }: DetailProps) {
+export function Detail({ row, host, now, running = true, status, statusFailure = null, onBack, onOpenFile, hostId = null, canOpenCapability, onOpenCapability, actions, runStateAction, answers, identityAction, summaryAction, reports = null }: DetailProps) {
   const here = useHere();
   const title = TITLES[row.kind];
   const page = useRef<HTMLDivElement>(null);
@@ -707,6 +710,12 @@ export function Detail({ row, host, now, running = true, status, statusFailure =
           )}
         </Card>
         </div>
+        {/* What each run did, as a capability of the workspace recorded it: a summary is a sentence, so this card has the whole width too. */}
+        {reports === null ? null : (
+          <div className="@3xl:col-span-2">
+            <ReportsCard reports={reports} now={now} />
+          </div>
+        )}
       </div>
       <History row={row} status={status} failure={row.kind === "trigger" ? statusFailure : null} source={source} check={sourceCheck} now={now} />
     </div>

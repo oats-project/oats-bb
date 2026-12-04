@@ -129,3 +129,29 @@ added, so no run of it fails to launch); the answers here stay the 0.70.0 record
 whole set is recorded again.
 
 The unit tests' refusals are written inline, as every feature's are.
+
+## Run reports: written, not recorded
+
+`reports-runs.json` and `reports-runs-wrong-api.json` are not a kernel's answers. They are what a
+capability that keeps run reports prints for `oats <namespace> runs --json --limit 200`, written
+by hand to the contract of `plugin/README.md` "Run reports" (version 1): the document itself, with
+no envelope. No capability of the recording's workspace keeps such reports. The fake answers them
+for any namespace (`verbs.json`: `<ns> runs`).
+
+`reports-runs.json` is not in order of time, and holds keys the contract does not name (`events`,
+`task`, `host`, `home`, `soul`, `slack`, `problems`, `generatedAt`), which the plugin must ignore.
+Its runs are of the rows of `schedule-list.json` and `trigger-list.json`, two hours or less before
+the lists' last tick:
+
+| Run (its instance) | Of | Is |
+|---|---|---|
+| `digest-writer-b`, `-c`, `-a` | `oats-real/nightly-digest` | done, for Jonathan (the newest); done, with a summary that holds a token (withheld); failed, for Ana, with a summary of two lines |
+| `oats-developer-review-a` | `local/daily-review`, by its bare id (`qualifiedId` with no slash) | waits for an answer, not ended, no summary |
+| `hourly-check-a` | `local/hourly-check` | blocked, no owner |
+| `proposal-review-41` | the trigger `oats-real/proposal-review` | ended with no outcome |
+| `pr-triage-7` | the trigger `local/pr-triage`, by its `id` alone (no `qualifiedId`) | running |
+| `brief-writer-by-hand` | no automation (`null`) | a run a person started |
+| `gone-a` | `oats-real/removed-last-week`, which no list names | a report of no row |
+| `no-start` | | no `startedAt`: no run |
+
+`reports-runs-wrong-api.json` answers `reportsApi: 2`.

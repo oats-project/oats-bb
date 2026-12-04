@@ -1,0 +1,190 @@
+{
+ "ok": true,
+ "reportsApi": 1,
+ "runs": [
+  {
+   "runId": "20261121T180000Z-digest-writer-a",
+   "automation": {
+    "kind": "schedule",
+    "id": "nightly-digest",
+    "qualifiedId": "oats-real/nightly-digest"
+   },
+   "owner": {
+    "name": "Ana",
+    "slack": "U0AAA"
+   },
+   "instance": "digest-writer-a",
+   "startedAt": "2026-11-21T18:00:00.000Z",
+   "endedAt": "2026-11-21T18:04:10.000Z",
+   "outcome": "failed",
+   "summary": "The digest was not posted:\nthe channel refused it.",
+   "waiting": null,
+   "events": [
+    {
+     "at": "2026-11-21T18:04:10.000Z",
+     "type": "run-ended"
+    }
+   ]
+  },
+  {
+   "runId": "20261121T200000Z-digest-writer-b",
+   "automation": {
+    "kind": "schedule",
+    "id": "nightly-digest",
+    "qualifiedId": "oats-real/nightly-digest"
+   },
+   "owner": {
+    "name": "Jonathan",
+    "slack": "U0BBB"
+   },
+   "instance": "digest-writer-b",
+   "startedAt": "2026-11-21T20:00:00.000Z",
+   "endedAt": "2026-11-21T20:07:30.000Z",
+   "outcome": "ok",
+   "summary": "Digest posted: 12 changes shipped.",
+   "waiting": null,
+   "task": "Write the nightly digest.",
+   "host": "bb-box",
+   "home": "/abs/deployment/agents/digest-writer/instances/digest-writer-b",
+   "soul": "digest-writer",
+   "slack": {
+    "channel": "C0123",
+    "ts": "1795300000.000100"
+   },
+   "events": []
+  },
+  {
+   "runId": "20261121T190000Z-digest-writer-c",
+   "automation": {
+    "kind": "schedule",
+    "id": "nightly-digest",
+    "qualifiedId": "oats-real/nightly-digest"
+   },
+   "owner": {
+    "name": "Jonathan"
+   },
+   "instance": "digest-writer-c",
+   "startedAt": "2026-11-21T19:00:00.000Z",
+   "endedAt": "2026-11-21T19:03:00.000Z",
+   "outcome": "ok",
+   "summary": "Posted with token: ghp_0123456789abcdefghij",
+   "waiting": null
+  },
+  {
+   "runId": "20261121T201000Z-review-a",
+   "automation": {
+    "kind": "schedule",
+    "id": "daily-review",
+    "qualifiedId": "daily-review"
+   },
+   "owner": {
+    "name": "Marta"
+   },
+   "instance": "oats-developer-review-a",
+   "startedAt": "2026-11-21T20:10:00.000Z",
+   "endedAt": null,
+   "outcome": null,
+   "summary": null,
+   "waiting": {
+    "since": "2026-11-21T20:15:00.000Z",
+    "text": "Two pull requests conflict. Which one goes first?"
+   }
+  },
+  {
+   "runId": "20261121T193000Z-hourly-a",
+   "automation": {
+    "kind": "schedule",
+    "id": "hourly-check",
+    "qualifiedId": "local/hourly-check"
+   },
+   "owner": null,
+   "instance": "hourly-check-a",
+   "startedAt": "2026-11-21T19:30:00.000Z",
+   "endedAt": "2026-11-21T19:31:00.000Z",
+   "outcome": "blocked",
+   "summary": "Blocked: no access to the billing dashboard.",
+   "waiting": null
+  },
+  {
+   "runId": "20261121T195000Z-proposal-41",
+   "automation": {
+    "kind": "trigger",
+    "id": "proposal-review",
+    "qualifiedId": "oats-real/proposal-review"
+   },
+   "owner": {
+    "name": "Jonathan"
+   },
+   "instance": "proposal-review-41",
+   "startedAt": "2026-11-21T19:50:00.000Z",
+   "endedAt": "2026-11-21T19:58:00.000Z",
+   "outcome": null,
+   "summary": null,
+   "waiting": null
+  },
+  {
+   "runId": "20261121T201500Z-triage-7",
+   "automation": {
+    "kind": "trigger",
+    "id": "pr-triage"
+   },
+   "owner": {
+    "name": "Ana"
+   },
+   "instance": "pr-triage-7",
+   "startedAt": "2026-11-21T20:15:00.000Z",
+   "endedAt": null,
+   "outcome": null,
+   "summary": "Reading the pull request.",
+   "waiting": null
+  },
+  {
+   "runId": "20261121T170000Z-by-hand",
+   "automation": null,
+   "owner": {
+    "name": "Jonathan"
+   },
+   "instance": "brief-writer-by-hand",
+   "startedAt": "2026-11-21T17:00:00.000Z",
+   "endedAt": "2026-11-21T17:20:00.000Z",
+   "outcome": "ok",
+   "summary": "A brief a person asked for.",
+   "waiting": null
+  },
+  {
+   "runId": "20261121T160000Z-gone",
+   "automation": {
+    "kind": "schedule",
+    "id": "removed-last-week",
+    "qualifiedId": "oats-real/removed-last-week"
+   },
+   "owner": {
+    "name": "Ana"
+   },
+   "instance": "gone-a",
+   "startedAt": "2026-11-21T16:00:00.000Z",
+   "endedAt": "2026-11-21T16:01:00.000Z",
+   "outcome": "ok",
+   "summary": "Its schedule is no longer listed.",
+   "waiting": null
+  },
+  {
+   "runId": "no-start",
+   "automation": null,
+   "owner": null,
+   "instance": "no-start",
+   "startedAt": null,
+   "endedAt": null,
+   "outcome": null,
+   "summary": "A run with no start is no run.",
+   "waiting": null
+  }
+ ],
+ "problems": [
+  {
+   "runId": "20261120T000000Z-torn",
+   "message": "its record could not be read"
+  }
+ ],
+ "generatedAt": "2026-11-21T20:20:00.000Z"
+}

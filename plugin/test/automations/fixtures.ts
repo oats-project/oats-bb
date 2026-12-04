@@ -2,8 +2,8 @@
 // README), as the host entry reads them: an envelope's `result`, or the bare document.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { AutomationList, AutomationRow, TriggerStatus } from "../../contract/automations";
-import { parseScheduleList, parseTriggerList, parseTriggerStatus } from "../../kernel/automations";
+import type { AutomationList, AutomationRow, RunReport, TriggerStatus } from "../../contract/automations";
+import { parseRunReports, parseScheduleList, parseTriggerList, parseTriggerStatus } from "../../kernel/automations";
 
 // vitest runs from the package root, under node and under jsdom alike.
 export const fixturePath = (name: string): string => resolve(process.cwd(), "test/fixtures/automations", name);
@@ -35,4 +35,10 @@ export function statusOf(id: string, name = "trigger-status.json"): TriggerStatu
   const parsed = parseTriggerStatus(answer(name), id, row.on?.source ?? null);
   if (!parsed.ok) throw new Error(`${name}: ${parsed.error.code}: ${parsed.error.message}`);
   return parsed.value;
+}
+/** A capability's run reports, as the host entry reads them (the fixture is the document itself: a capability prints no envelope). */
+export function reports(name = "reports-runs.json"): RunReport[] {
+  const parsed = parseRunReports(recorded(name), "desk");
+  if (!parsed.ok) throw new Error(`${name}: ${parsed.error.code}: ${parsed.error.message}`);
+  return parsed.value.runs;
 }

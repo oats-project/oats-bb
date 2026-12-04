@@ -16,6 +16,9 @@
 // "spawn --preview", spawn, "instance stop --plan", "retire --plan", retire. A call is the verb
 // with the most words and flags among those whose words lead its argv and whose flags are in it;
 // a call no verb matches is named by its first word. The verb "*" overrides every one.
+// A verb's word `<ns>` stands for any command namespace of a capability (a lower-case letter, then
+// letters, digits or hyphens): "<ns> runs" answers `oats <any namespace> runs --json --limit 200`,
+// the read of a capability's run reports (plugin/README.md "Run reports"), and is logged by that name.
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -41,6 +44,7 @@ function featureVerbs() {
 }
 const defaults = featureVerbs();
 
+const NAMESPACE = /^[a-z][a-z0-9-]{0,40}$/;
 function verbOf() {
   let best = argv[0] ?? "";
   let size = 0;
@@ -49,7 +53,7 @@ function verbOf() {
     const words = parts.filter((part) => !part.startsWith("--"));
     const flags = parts.filter((part) => part.startsWith("--"));
     if (name === "*" || parts.length <= size) continue;
-    if (words.every((word, index) => argv[index] === word) && flags.every((flag) => argv.includes(flag))) {
+    if (words.every((word, index) => (word === "<ns>" ? NAMESPACE.test(argv[index] ?? "") : argv[index] === word)) && flags.every((flag) => argv.includes(flag))) {
       best = name;
       size = parts.length;
     }

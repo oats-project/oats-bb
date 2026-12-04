@@ -49,6 +49,7 @@ empty and Spawn shows the kernel's refusal (`E_BAD_ARGS: --backend must be tmux`
 | `oatsBin` | `""` | An absolute path to `oats`. Empty: `oats` on the PATH of the machine's login shell. |
 | `host` | `""` | The bb machine (its name or id) that holds the homes. Empty: the server's only machine. |
 | `pages` | `"home, souls, capabilities, teams, machines"` | The plugin's pages that are shown, by id (empty: the default), with commas or spaces between them: `home`, `automations`, `souls`, `capabilities`, `teams`, `machines`. The last four are the TABS of ONE page, **Workspace** (one row of the sidebar, as the Desktop has it): the page is there while one of its tabs is shown, and its strip holds the tabs that are. A page that is not shown has no link in the sidebar, no mark there, no link to it from the thread's row, and its path answers "This page is not shown in this release of the OATS plugin." with the way back. The default shows the home and the Workspace page's four tabs; Automations is built and tested, and left out until it is finished. The pattern book (`/plugins/oats/patterns`) is no page of this list: no link leads to it, and its path answers under every value, for the checks that draw it. Changing `pages` reads nothing again: the roster stays as it is. The home's own route answers under every value. |
+| `reports` | `""` | The command namespace of a capability that keeps **run reports**: what each run of a schedule or a trigger did, for whom, and how it ended. Automations then shows them on its rows ("Run reports", under Automations, has the contract). It must match `^[a-z][a-z0-9-]{0,40}$` and be no command of OATS itself; anything else is said on the Automations page as a settings problem and reaches no process. Empty: no reports are read, no process runs for them, and nothing of them is drawn. Changing it reads no roster again: the next read of the lists is made under the new value. |
 
 When something is missing, bb stays fully usable. Every place of the plugin shows one notice: what
 is missing in a person's words (its title), Retry, and Open settings where a setting mends it;
@@ -1286,7 +1287,8 @@ the server read OATS again (an event of the deployment, an act, Retry, the poll)
 the app asks again every 30 s while the page shows them (once a minute for the sidebar's mark
 alone), since a run that fails writes no event the server watches. A trigger's state is read when its page opens, for an id the
 current list names. An OATS that does not list the feature `automations` (before 0.29) is not
-asked: the page says which OATS it needs.
+asked: the page says which OATS it needs. Where the setting `reports` names a capability, its run
+reports are read with the lists ("Run reports", below).
 
 **Acting on a row** goes through the kernel's own verbs, for a row the current list names:
 
@@ -1316,6 +1318,100 @@ a list is one that could not be read again its rows stay, with their acts held (
 is not known) and the notice saying so; Open and Open file stay. An act
 is refused before any process starts for an id the list does not name; the kernel's own refusal is
 shown in a person's words with its code after.
+
+### Run reports
+
+The kernel says that a run was launched, never what it did, for whom, or whether it worked. A
+workspace can have a capability that keeps that record. The setting `reports` names that
+capability's command namespace, and Automations then shows its **run reports** beside the kernel's
+own facts. The plugin knows the contract below and no capability; this is version 1 of it.
+
+**The read.** With the lists (the same read, cache and cadence; a third answer beside `schedule`
+and `trigger`, called `reports`), the host runs in the deployment directory, through the runner of
+every other read (its own process group, the read's 20 s, the same reading of JSON), exactly:
+
+```sh
+oats <namespace> runs --json --limit 200
+```
+
+`<namespace>` is the setting, with the spaces around it dropped. It must match
+`^[a-z][a-z0-9-]{0,40}$` (so it is one argv element and never an option) and must not be a command
+of the kernel's own (`schedule`, `retire`, `spawn`, …: `KERNEL_COMMANDS` in
+`contract/automations.ts`). A value that is neither is answered as the plugin's own
+`REPORTS_SETTING_INVALID` and starts no process. While the setting is empty the answer is
+`reports: null`, no process runs, and the page is as it was before this feature. An OATS that has
+no automations lists, or cannot be read, is not asked for reports either: there is no row to draw
+one on.
+
+**The answer** is one JSON object on stdout:
+
+```json
+{"ok": true, "reportsApi": 1, "runs": [
+  {"runId": "20261204T094142Z-brief-writer-churn",
+   "automation": {"kind": "schedule", "id": "weekly-churn-brief", "qualifiedId": "acme/weekly-churn-brief"},
+   "owner": {"name": "Jonathan"},
+   "instance": "brief-writer-churn",
+   "startedAt": "2026-12-04T09:41:42.000Z", "endedAt": "2026-12-04T09:49:00.000Z",
+   "outcome": "ok", "summary": "Brief posted: 12 accounts at risk.",
+   "waiting": null}
+], "problems": []}
+```
+
+| Field | Is |
+|---|---|
+| `ok`, `reportsApi` | `true` and `1`. Anything else is no answer of this version |
+| `runs[].runId` | the run's id: a text. A run without one is skipped |
+| `runs[].automation` | the schedule or trigger that started the run: `kind` (`schedule` or `trigger`), `id`, `qualifiedId`. `null` for a run a person started by hand |
+| `runs[].owner` | `{name}`: the person the run was for, or `null` |
+| `runs[].instance` | the agent's instance name, or `null` |
+| `runs[].startedAt` | when the run started, a time. A run without one is skipped |
+| `runs[].endedAt` | when it ended, or `null` while it has not |
+| `runs[].outcome` | `ok`, `failed`, `blocked`, or `null`. A word this version does not name is read as `null` |
+| `runs[].summary` | what the run did, in the agent's words, or `null` |
+| `runs[].waiting` | `{since, text}` while the run waits for a person's answer, else `null` |
+
+Keys the table does not name are tolerated anywhere and ignored (a capability may also send a
+run's `events`, `task`, `host`, `home`, `soul`, a top-level `problems`, …): the host reads the
+fields above and forwards nothing else, so what the page does not draw never leaves the machine.
+One run the plugin cannot read never fails the others. The order of `runs` is not trusted: they
+are sorted by `startedAt`, newest first, and at most 200 are kept.
+
+**Which row a report is of.** Its `automation.qualifiedId` equals the row's id (`<member>/<id>`,
+`local/<id>`); or, when `qualifiedId` holds no slash or is missing, its `automation.id` is a local
+row's (`local/<id>`). A report whose `kind` is given is never a row of the other kind (a schedule
+and a trigger may share an id). A report that matches no row (a run by hand, an automation that is
+no longer listed) is drawn nowhere: the page makes no row for it.
+
+**A report's state**, in this order: its `outcome` when it has one (**Done**, **Failed**,
+**Blocked**); else **Needs an answer** when `waiting` is set and the run has not ended; else
+**Ended without a report** when `endedAt` is set; else **Running**.
+
+**What is drawn.**
+
+- **In a list**, a row with at least one report has one more line under its name: for whom ("For
+  Jonathan"), the last report's state with its age ("Done · 2 h ago": the age of its end; of a run
+  that waits, since it waits; else of its start), and its summary in one line (whole in its title
+  and on the row's page; a run that waits and has no summary says what it asks). Failed, Blocked
+  and Ended without a report are marked the way a failed last run is, Needs an answer as a
+  warning, each with its word; Done and Running are not marked.
+- **On a row's page**, one more card, **Reports**: the row's latest 20, newest first, each with
+  when it started, its state, for whom, the instance's name and the summary whole; a run that
+  waits says what it asks. With no report for the row: "No reports yet."
+- **Reports that could not be read** (a missing or another `reportsApi`, `ok` that is not true, an
+  answer that is not JSON, no answer within the read's time, the kernel's refusal, a setting that
+  is no namespace) are ONE quiet notice above the list or the row's page, "Run reports could not be
+  read" (or "The Run reports setting names no capability"), with the code after its words and the
+  message under Details. It has no Retry of its own: Refresh reads the lists and the reports
+  together. The lists, their acts and the sidebar's mark are exactly as without reports; reports
+  that were read before stay on the rows, and the notice says they are the last read.
+- **The sidebar's red dot** is as it was: the kernel's facts alone. A report adds no act.
+
+Every text of a report (the owner's name, the summary, what a run asks, the instance) is an
+agent's: the host makes each one display line through the display filter ("Text from OATS or an
+agent") before it leaves the machine, and the page draws it as text, never as a link or markup.
+
+`test/fixtures/automations/reports-runs.json` is an answer written to this contract (the fixtures'
+README says what it holds); the fake `oats` answers it for any namespace (its verb `<ns> runs`).
 
 Not there yet: creating and editing a schedule (its own change). Two of the Desktop's ways into
 the page wait for a product decision and are not built: its ⌘3 / Ctrl+3 shortcut and its palette

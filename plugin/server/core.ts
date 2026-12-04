@@ -160,6 +160,14 @@ export function createCore(bb: BbPluginApi) {
         "The plugin's pages that are shown, by id, separated by commas: home, souls, capabilities, teams, machines (the default: all five; the last four are the Workspace page's tabs) and automations (not shown by default).",
       default: DEFAULT_PAGES,
     },
+    // Read by Automations alone (server/automations.ts). It changes nothing of where OATS is read: a change of it makes no other roster.
+    reports: {
+      type: "string",
+      label: "Run reports",
+      description:
+        "The command namespace of a capability that keeps run reports (what each run of a schedule or a trigger did, for whom, and how it ended). Automations shows them. Empty: no reports are read.",
+      default: "",
+    },
   });
   const host = bb.hosts.experimental_client({ contract: hostContract, experimental_signals: hostSignals });
   const lifetime = new AbortController();
@@ -923,6 +931,11 @@ export function createCore(bb: BbPluginApi) {
     /** Where `oats` runs, once found; null before, and after a failed read. */
     target: () => target,
     call,
+    /** The setting `reports` as it is now: the command namespace of a capability that keeps run reports, or "". */
+    reportsSetting: async (): Promise<string> => {
+      const value: unknown = (await settings.get()).reports;
+      return typeof value === "string" ? value.trim() : "";
+    },
     act,
     page,
     reread,

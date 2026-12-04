@@ -2,8 +2,10 @@
 // packages/desktop/renderer/automation-rows.mjs and views/automations.mjs at a4a43220). Pure
 // functions over the rows of contract/automations.ts: no bb and no React import. Nothing here
 // derives a placement: the kernel's `runsHere`, `reason` and `enabledHere` are read as given.
-import type { AutomationHost, AutomationKind, AutomationList, AutomationOn, AutomationRow, AutomationRun, AutomationScheduler, AutomationSoul } from "../../contract/automations";
-import { eventLabel, PULL_REQUEST } from "../../model/automations";
+import { REPORTS_SETTING_INVALID } from "../../contract/automations";
+import type { AutomationHost, AutomationKind, AutomationList, AutomationOn, AutomationRow, AutomationRun, AutomationScheduler, AutomationSoul, RunReport } from "../../contract/automations";
+import { eventLabel, PULL_REQUEST, reportState } from "../../model/automations";
+import type { ReportState } from "../../model/automations";
 import { displayLine, MAX_DISPLAY_LINE, refusalCode } from "../ui/text";
 
 export const TITLES: Record<AutomationKind, string> = { schedule: "Schedules", trigger: "Triggers" };
@@ -543,4 +545,34 @@ export const NAME_CUT = "The purpose was cut and a hash added so the name fits 6
 export function refusalParts(text: string): { code: string | null; message: string } {
   const code = refusalCode(text);
   return code === null ? { code: null, message: text } : { code, message: text.slice(code.length + 2) };
+}
+
+// ---- run reports (what a capability recorded of a run; the kernel's own facts are above) ----
+/** A report's state in words (`reportState`, model/automations.ts, is the rule). */
+export const REPORT_STATES: Record<ReportState, string> = {
+  ok: "Done",
+  failed: "Failed",
+  blocked: "Blocked",
+  waiting: "Needs an answer",
+  unreported: "Ended without a report",
+  running: "Running",
+};
+/** A report's mark: a run that did not end well is marked as a failed last run is, one that waits for a person as a warning; the others are unmarked. */
+export const reportTone = (state: ReportState): "bad" | "warn" | null => (state === "failed" || state === "blocked" || state === "unreported" ? "bad" : state === "waiting" ? "warn" : null);
+/** For whom a run was: "For Jonathan". The name is an agent's text. */
+export const reportFor = (owner: string | null): string | null => (owner === null ? null : `For ${owner}`);
+/** When a report's state began, for its age in a list: the run's end; a run that waits, since it waits; else its start. */
+export const reportTime = (report: Pick<RunReport, "startedAt" | "endedAt" | "outcome" | "waiting">): string =>
+  report.endedAt ?? (reportState(report) === "waiting" ? report.waiting?.since : null) ?? report.startedAt;
+/** A report's one line in a list: its summary; a run that waits with none says what it asks. */
+export const reportSaid = (report: Pick<RunReport, "summary" | "endedAt" | "outcome" | "waiting">): string | null =>
+  report.summary ?? (reportState(report) === "waiting" ? (report.waiting?.text ?? null) : null);
+export const NO_REPORTS = "No reports yet.";
+/** The notice of run reports that could not be read. `kept`: reports read before are still drawn. */
+export function reportsNotice(code: string | null, kept: boolean): { title: string; detail: string } {
+  if (code === REPORTS_SETTING_INVALID) return { title: "The Run reports setting names no capability", detail: "No run reports are read until the setting is corrected in the OATS plugin's settings, or emptied." };
+  return {
+    title: "Run reports could not be read",
+    detail: kept ? "The schedules and triggers are as read. Their reports are the last that were read." : "The schedules and triggers are as read, without their reports.",
+  };
 }

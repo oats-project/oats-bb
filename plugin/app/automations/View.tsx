@@ -10,6 +10,9 @@ import { Detail } from "./Detail";
 import type { DetailProps } from "./Detail";
 import { List } from "./List";
 import type { RowActs } from "./List";
+import { reportsOf } from "../../model/automations";
+import { ReportsNotice } from "./Reports";
+import type { ReportsRead } from "./Reports";
 import { readAge } from "../ui/words";
 import { schedulerLine, schedulerOn, TITLES } from "./words";
 import type { OriginFilter } from "./words";
@@ -56,13 +59,15 @@ export type ViewProps = {
   refreshing?: boolean;
   /** Above the list: what an act just did (a result). */
   result?: ReactNode;
+  /** The run reports, while the setting `reports` names a capability; null or absent: the feature is off and nothing of it is drawn. */
+  reports?: ReportsRead | null;
 } & Pick<DetailProps, "onOpenFile" | "hostId" | "canOpenCapability" | "onOpenCapability">;
 
 const PANEL = "oats-automations-panel";
 /** A list read longer ago than this is marked with its age (the UX standard, freshness). */
 export const STALE_MS = 30_000;
 
-export function View({ kind, onKind, reads, gate, now, onRefresh, openId, onOpen, status, statusFailure, rowParts, schedulerAction, refreshing = false, result, rowActs, held, gateNotice, onOpenFile, hostId, canOpenCapability, onOpenCapability }: ViewProps) {
+export function View({ kind, onKind, reads, gate, now, onRefresh, openId, onOpen, status, statusFailure, rowParts, schedulerAction, refreshing = false, result, rowActs, held, gateNotice, reports = null, onOpenFile, hostId, canOpenCapability, onOpenCapability }: ViewProps) {
   const read = reads[kind];
   const list = read.list;
   const title = TITLES[kind];
@@ -166,6 +171,8 @@ export function View({ kind, onKind, reads, gate, now, onRefresh, openId, onOpen
                 </Notice>
               </div>
             )}
+            {/* Run reports that could not be read: one quiet notice; the list under it is as read. */}
+            {reports === null || list === undefined ? null : <ReportsNotice read={reports} />}
             {result}
             {list === undefined ? (
               read.loading ? (
@@ -184,10 +191,11 @@ export function View({ kind, onKind, reads, gate, now, onRefresh, openId, onOpen
                 hostId={hostId}
                 canOpenCapability={canOpenCapability}
                 onOpenCapability={onOpenCapability}
+                reports={reports === null || reports.runs === null ? null : reportsOf(reports.runs, row)}
                 {...rowParts?.(row)}
               />
             ) : (
-              <List list={list} now={now} origin={origin} onOrigin={setOrigin} query={query} onQuery={setQuery} onOpen={onOpen} schedulerAction={schedulerAction} acts={rowActs} />
+              <List list={list} now={now} origin={origin} onOrigin={setOrigin} query={query} onQuery={setQuery} onOpen={onOpen} schedulerAction={schedulerAction} acts={rowActs} reports={reports?.runs ?? null} />
             )}
           </>
         )}

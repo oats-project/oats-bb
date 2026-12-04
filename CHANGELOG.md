@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### The plugin
+
+- **Run reports on Automations.** The kernel says that a run was launched, never what it did, for whom, or whether it worked. A workspace whose capability keeps that record can now show it in bb.
+  - Set the new setting `reports` to that capability's command namespace. Empty, the default, nothing changes: no process runs and nothing new is drawn.
+  - A schedule's or a trigger's row then says who its last run was for, how it ended and when ("For Jonathan", "Done · 2 h ago"), and its summary in one line. A run that failed, was blocked or ended without a report is marked as a failed last run is; one that waits for a person reads "Needs an answer".
+  - A row's page has a **Reports** card with its latest 20 reports.
+  - Reports that cannot be read are one quiet notice; the lists, their acts and the sidebar's red dot stay as they were.
+  - The plugin knows a small contract and no capability: `oats <namespace> runs --json --limit 200`, answering `{ok, reportsApi: 1, runs}` (`plugin/README.md`, "Run reports").
+
 ## 0.8.0
 
 The plugin gets the **Board**: an agent's questions and facts in bb, answered from bb. Every agent's panel now has four tabs, and the panel never changes tab by itself.

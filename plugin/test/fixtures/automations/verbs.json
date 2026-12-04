@@ -46,5 +46,8 @@
   },
   "schedule host install": {
     "file": "host-install.json"
+  },
+  "<ns> runs": {
+    "file": "reports-runs.json"
   }
 }

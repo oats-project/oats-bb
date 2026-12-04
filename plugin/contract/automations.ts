@@ -187,7 +187,53 @@ export const triggerStatus = z.object({
   invalid: automationProblem.nullable(),
 });
 
+// ---- run reports (version 1): what a capability of the workspace recorded of each run ----
+// The kernel says that a run was launched, never what it did, for whom, or whether it worked. A
+// workspace can have a capability that keeps that record; the setting `reports` names its command
+// namespace, and the host reads `oats <namespace> runs --json --limit 200` (README "Run reports").
+// The plugin knows that contract and no capability.
+
+/** The setting's rule: a capability's command namespace. It starts with a letter, so it is never read as an option. */
+export const REPORTS_NAMESPACE = /^[a-z][a-z0-9-]{0,40}$/;
+/**
+ * The kernel's own commands, as far as this plugin knows them: none is a capability's namespace, so
+ * the setting never makes the host run one (`oats retire runs …` would be the kernel's retire).
+ */
+export const KERNEL_COMMANDS: readonly string[] = [
+  "act", "capabilities", "help", "host", "init", "inspect", "instance", "mail", "operation", "readiness", "retire", "schedule", "server",
+  "session", "set", "snapshot", "souls", "spawn", "status", "sync", "team", "teams", "trigger", "unset", "update", "version", "workspace",
+];
+/** Whether a text is a namespace the host may ask for run reports: the rule above, and no command of the kernel's own. */
+export const isReportsNamespace = (value: string): boolean => REPORTS_NAMESPACE.test(value) && !KERNEL_COMMANDS.includes(value);
+/** The version of the answer this plugin reads (`reportsApi`). */
+export const REPORTS_API = 1;
+/** How many runs are asked for (`--limit`), and the most that are read of an answer. */
+export const REPORTS_LIMIT = 200;
+/** How a run ended, as its report says it. */
+export const runReportOutcome = z.enum(["ok", "failed", "blocked"]);
+
+/** One run's report. Every text is an agent's, already one display line (model/text.ts). */
+export const runReport = z.object({
+  runId: z.string(),
+  /** the schedule or trigger that started the run; null for a run a person started by hand */
+  automation: z.object({ kind: automationKind.nullable(), id: text, qualifiedId: text }).nullable(),
+  /** the person the run was for (`owner.name`) */
+  owner: text,
+  instance: text,
+  startedAt: z.string(),
+  endedAt: text,
+  outcome: runReportOutcome.nullable(),
+  summary: text,
+  /** the run waits for a person's answer */
+  waiting: z.object({ since: text, text: text }).nullable(),
+});
+/** The answer of `oats <namespace> runs`: newest started first. */
+export const runReports = z.object({ runs: z.array(runReport) });
+
 export type AutomationKind = z.infer<typeof automationKind>;
+export type RunReportOutcome = z.infer<typeof runReportOutcome>;
+export type RunReport = z.infer<typeof runReport>;
+export type RunReports = z.infer<typeof runReports>;
 export type AutomationGroup = z.infer<typeof automationGroup>;
 export type AutomationOrigin = z.infer<typeof automationOrigin>;
 export type AutomationSoul = z.infer<typeof automationSoul>;
@@ -270,6 +316,13 @@ export const automationListAnswer = z.union([
   z.object({ ok: z.literal(true), list: automationList }),
   z.object({ ok: z.literal(false), code: z.string(), message: z.string() }),
 ]);
+/** The plugin's own code for a `reports` setting that is no command namespace: nothing is run for it. */
+export const REPORTS_SETTING_INVALID = "REPORTS_SETTING_INVALID";
+/** The run reports as a client gets them: the runs, or why they could not be read (the kernel's code and message, or one of the plugin's own). */
+export const runReportsAnswer = z.union([
+  z.object({ ok: z.literal(true), runs: z.array(runReport) }),
+  z.object({ ok: z.literal(false), code: z.string(), message: z.string() }),
+]);
 // The kernel's grammar for a qualified id (`local/<id>`, `<member>/<id>`) or a bare local one: a
 // member of at most 64 characters, a trigger's id of at most 64 and a schedule's of at most 100.
 export const TRIGGER_ID = /^(?:[A-Za-z0-9][A-Za-z0-9._-]{0,63}\/)?[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -281,7 +334,7 @@ export const automationId = z.string().regex(SCHEDULE_ID);
 export const rpc = defineRpcContract({
   /**
    * Both lists, read together: each tab counts its rows, and one that fails does not hide the
-   * other. `hostId` is the bb machine that holds the deployment (a row's file opens there). An
+   * other; and, where the setting `reports` names a capability, its run reports beside them. `hostId` is the bb machine that holds the deployment (a row's file opens there). An
    * OATS that does not list the feature `automations` is not asked for them.
    */
   automations: {
@@ -295,6 +348,8 @@ export const rpc = defineRpcContract({
       oats: z.object({ version: z.string(), features: z.array(z.string()), automationsApi: z.number().nullable() }).nullable(),
       schedule: automationListAnswer,
       trigger: automationListAnswer,
+      /** the run reports, read with the lists; null while the setting `reports` is empty (no process runs for them) */
+      reports: runReportsAnswer.nullable().optional(),
     }),
   },
   /** One trigger's recorded state. The id must be a trigger of the current list. */
@@ -332,6 +387,8 @@ export const host = defineRpcContract({
     input: z.object({ ...hostBase, id: automationId, source: z.string().nullable() }).strict(),
     output: answer(triggerStatus),
   },
+  /** `oats <namespace> runs --json --limit 200`: the namespace is the setting `reports`, held to its rule here and again before the argv. */
+  runReports: { experimental_retryable: true, input: z.object({ ...hostBase, namespace: z.string().regex(REPORTS_NAMESPACE) }).strict(), output: answer(runReports) },
   // The acts: never retried by bb. `id` is the qualified id the list named.
   automationEnable: { input: z.object({ ...hostBase, kind: automationKind, id: automationId, enabled: z.boolean() }).strict(), output: answer(z.object({ row: automationRow })) },
   scheduleRun: { input: hostAutomation, output: answer(scheduleRunReceipt) },

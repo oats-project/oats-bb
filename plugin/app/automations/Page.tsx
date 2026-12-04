@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBbNavigate, useRpc } from "@get-bb/plugin-sdk/app";
 import type { PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
 import { NO_AUTOMATIONS } from "../../contract/automations";
-import type { AutomationKind, AutomationRow, TriggerStatus } from "../../contract/automations";
+import type { AutomationKind, AutomationRow, RunReport, TriggerStatus } from "../../contract/automations";
 import { attempt, errorMessage, useRead } from "../store";
 import type { Contract, Result } from "../store";
 import { HELD_REASON, isUnreadable, Unreadable } from "../roster/unreadable";
@@ -14,6 +14,7 @@ import { Page } from "../ui";
 import { useActs } from "./acts";
 import { HereContext } from "./here";
 import { PAGE_REREAD_MS, useAutomations } from "./read";
+import type { ReportsRead } from "./Reports";
 import { KINDS, View } from "./View";
 import type { Gate, ListRead } from "./View";
 import { capabilitySource, GROUPS, HERE, hereOf, refusalParts, TITLES } from "./words";
@@ -89,6 +90,20 @@ export function AutomationsPage({ subPath }: PluginNavPanelProps) {
       return [id, one];
     }),
   ) as Record<AutomationKind, ListRead>;
+
+  // The run reports, read with the lists. null: the setting `reports` is empty (or the server is one from before it), and
+  // nothing of them is drawn. Reports that were read stay on the rows while a later read of them fails; the notice says so.
+  const keptReports = useRef<readonly RunReport[] | null>(null);
+  const answered = read.data?.reports;
+  let reports: ReportsRead | null;
+  if (read.data === undefined) reports = keptReports.current === null ? null : { runs: keptReports.current, error: null };
+  else if (answered === undefined || answered === null) {
+    keptReports.current = null;
+    reports = null;
+  } else if (answered.ok) {
+    keptReports.current = answered.runs;
+    reports = { runs: answered.runs, error: null };
+  } else reports = { runs: keptReports.current, error: { code: answered.code, message: answered.message } };
 
   // Refresh and Retry: the page says it is reading again from the press until that read settles,
   // whatever it answers (a server that does not answer twice says so twice).
@@ -221,6 +236,7 @@ export function AutomationsPage({ subPath }: PluginNavPanelProps) {
         rowParts={(row) => acts.rowParts(row, now, list?.host.name ?? null)}
         schedulerAction={acts.schedulerAction}
         result={acts.result}
+        reports={reports}
         kind={kind}
         onKind={(next) => navigate.toPluginPanel(PATH, { subPath: subPathOf(next) })}
         reads={reads}

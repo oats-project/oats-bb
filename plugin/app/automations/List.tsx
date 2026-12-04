@@ -3,12 +3,14 @@
 // marked with where it comes from. A row opens its page. In the Desktop's words and order
 // (awebai/oats packages/desktop/renderer/views/automations.mjs at a4a43220).
 import type { ReactNode } from "react";
-import type { AutomationList, AutomationRow } from "../../contract/automations";
+import type { AutomationList, AutomationRow, RunReport } from "../../contract/automations";
+import { reportsOf } from "../../model/automations";
 import { Chip, Empty, Menu, Notice, SearchField, Segmented, TARGET, Toned } from "../ui";
 import type { MenuItem } from "../ui";
 import { shown } from "../ui/text";
 import { useHere } from "./here";
 import { Token, Tokens } from "./parts";
+import { RowReport } from "./Reports";
 import {
   actsAs,
   capabilitySource,
@@ -87,7 +89,7 @@ export function Summary({ row }: { row: AutomationRow }) {
   );
 }
 
-function Row({ row, list, now, running, onOpen, acts }: { row: AutomationRow; list: AutomationList; now: number; /** false while the host scheduler is off */ running: boolean; onOpen: (id: string) => void; acts?: RowActs }) {
+function Row({ row, list, now, running, onOpen, acts, report = null }: { row: AutomationRow; list: AutomationList; now: number; /** false while the host scheduler is off */ running: boolean; onOpen: (id: string) => void; acts?: RowActs; /** the last run report of this row, where a capability keeps them and has one */ report?: RunReport | null }) {
   const here = useHere();
   const off = !row.enabledHere && row.group !== "elsewhere";
   const main = `min-w-0 break-words ${off ? "text-muted-foreground" : "text-foreground"}`;
@@ -115,6 +117,8 @@ function Row({ row, list, now, running, onOpen, acts }: { row: AutomationRow; li
           <StateTags row={row} />
         </button>
         <Summary row={row} />
+        {/* What the last run did, for whom and how it ended, as a capability of the workspace recorded it: a line of its own under the name. */}
+        {report === null ? null : <RowReport report={report} now={now} />}
         {/* Not trusted here: the row says so in "Runs on"; what to add to oats-local.yaml is on the row's page, where there is room for it. */}
       </div>
       <div role="cell" className={CELL}>
@@ -220,9 +224,11 @@ export type ListProps = {
   /** The act of the notice of a scheduler that is off (Enable scheduler), where the page offers it. */
   schedulerAction?: ReactNode;
   acts?: RowActs;
+  /** The run reports, where the setting `reports` names a capability and they were read: a row shows the last of its own. */
+  reports?: readonly RunReport[] | null;
 };
 
-export function List({ list, now, origin, onOrigin, query, onQuery, onOpen, schedulerAction, acts }: ListProps) {
+export function List({ list, now, origin, onOrigin, query, onQuery, onOpen, schedulerAction, acts, reports = null }: ListProps) {
   const here = useHere();
   const title = TITLES[list.kind];
   const lower = title.toLowerCase();
@@ -286,7 +292,7 @@ export function List({ list, now, origin, onOrigin, query, onQuery, onOpen, sche
                 {acts === undefined ? null : <span aria-hidden="true" className="w-8" />}
               </div>
               {group.rows.map((row) => (
-                <Row key={row.id} row={row} list={list} now={now} running={running} onOpen={onOpen} acts={acts} />
+                <Row key={row.id} row={row} list={list} now={now} running={running} onOpen={onOpen} acts={acts} report={reports === null ? null : (reportsOf(reports, row)[0] ?? null)} />
               ))}
             </div>
           </section>

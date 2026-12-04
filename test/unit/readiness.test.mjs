@@ -30,7 +30,7 @@ test("a bb that is fit answers ready: {status, problems, warnings}, the shape oa
   assert.match(answer.result.warnings[0].message, /full mode only \(sandboxed modes are not offered\): a spawn or start that does not choose it \(--yolo, or a launch configuration.s --permission-mode bypassPermissions\) .* is refused before anything starts \(E_BACKEND_SANDBOXED_MODE\)/);
   assert.ok(answer.result.warnings[0].message.length < 500);
   assert.equal(bb.calls().every((c) => c.server === backend.server), true);
-  assert.deepEqual(backend.requests, ["/health", "/api/v1/system/providers/state?providerId=claude-code", "/api/v1/system/providers/state?providerId=pi"], "a read with no planned launch asks of both harnesses");
+  assert.deepEqual(backend.requests, ["/health", "/api/v1/system/providers/state?providerId=claude-code&hostId=host_1", "/api/v1/system/providers/state?providerId=pi&hostId=host_1"], "a read with no planned launch asks of both harnesses, for the machine of the host daemon");
   assert.deepEqual(backend.daemonRequests, ["/status"]);
 });
 
@@ -463,4 +463,27 @@ test("settings: defaults, and shapes that are refused", () => {
   // shape there: a wrong value holds up no other verb. A value that is no string is a shape.
   assert.equal(readSettings({ dataDir: "bbdata" }).dataDir, "bbdata");
   assert.throws(() => readSettings({ dataDir: 7 }), { code: "E_BACKEND_SETTINGS" });
+});
+
+test("on a bb with several machines, the provider that must be ready is the one of the host daemon's machine", async (t) => {
+  // The server's own machine runs no thread and has no Claude; the machine this deployment's daemon is on has one.
+  const ready = { providerId: "claude-code", status: "ready", accountEmail: "a@example.com" };
+  const { check, backend } = await setup(t, {}, { provider: { providerId: "claude-code", status: "not_installed" }, hostProviders: { host_1: { "claude-code": ready } } });
+  const answer = await check();
+  assert.equal(answer.result.status, "ready", JSON.stringify(answer.result.problems));
+  assert.deepEqual(backend.requests.slice(0, 2), ["/health", "/api/v1/system/providers/state?providerId=claude-code&hostId=host_1"]);
+  assert.ok(!backend.requests.includes("/api/v1/system/providers/state?providerId=claude-code"), "the machine answered: the plain question is not asked");
+});
+
+test("a machine whose Claude is not ready is not made ready by the server's own machine", async (t) => {
+  const { check } = await setup(t, {}, { provider: { providerId: "claude-code", status: "ready" }, hostProviders: { host_1: { "claude-code": { providerId: "claude-code", status: "unauthenticated", loginCommand: "claude auth login" } } } });
+  const answer = await check();
+  assert.deepEqual(codes(answer), ["E_BACKEND_NOT_READY"]);
+  assert.match(answer.result.problems[0].message, /unauthenticated/);
+});
+
+test("a bb that answers nothing for a machine is asked the plain question, as before", async (t) => {
+  const { check, backend } = await setup(t, {}, { hostProviders: false });
+  assert.equal((await check()).result.status, "ready");
+  assert.deepEqual(backend.requests.slice(0, 3), ["/health", "/api/v1/system/providers/state?providerId=claude-code&hostId=host_1", "/api/v1/system/providers/state?providerId=claude-code"]);
 });

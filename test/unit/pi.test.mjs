@@ -47,7 +47,7 @@ test("a pi launch asks bb for its pi provider's state, not Claude's", async (t) 
   // bb's Claude is signed out: that holds up no pi launch.
   const { backend, run } = await setup(t, {}, { provider: { providerId: "claude-code", status: "unauthenticated", loginCommand: "claude auth login" } });
   assert.equal((await run()).ok, true);
-  assert.deepEqual(backend.requests, ["/health", "/api/v1/system/providers/state?providerId=pi"]);
+  assert.deepEqual(backend.requests, ["/health", "/api/v1/system/providers/state?providerId=pi&hostId=host_1"]);
 });
 
 for (const [status, word] of [["not_installed", "not_installed"], ["unauthenticated", "unauthenticated"], ["unsupported_version", "unsupported_version"]]) {
@@ -125,7 +125,7 @@ test("the check of a planned pi launch reads bb's pi provider: ready with a full
   const ready = await check({ harness: "pi", yolo: true, args: [] });
   assert.equal(ready.result.status, "ready", JSON.stringify(ready.result));
   assert.deepEqual(ready.result.problems, []);
-  assert.ok(!backend.requests.includes("/api/v1/system/providers/state?providerId=claude-code"));
+  assert.ok(!backend.requests.some((url) => url.includes("providerId=claude-code")));
   // On a host with no bubblewrap, which a planned Claude launch is told of: Claude's sandbox is nothing a pi launch runs in.
   const bare = (launch) => call("check", { home: null, soul: null, launch }, { settings: backend.settings(), bb, env: { PATH: PATH_WITHOUT_BWRAP } });
   assert.deepEqual((await bare({ harness: "pi", yolo: true, args: [] })).result.warnings, []);

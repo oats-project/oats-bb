@@ -68,7 +68,7 @@ test("launch runs the readiness checks before it reads or changes anything in bb
   // ("machine env": the read of the project's env, for what a pi launch of this home may have left there.)
   // ("host list": the readiness of a deployment that names its host daemon's port asks bb's server for its hosts, test/unit/host-daemon-port.test.mjs.)
   assert.deepEqual(verbs(bb), ["--version", "host list", "project list", "thread list", "thread list --archived", "machine env", "thread spawn"]);
-  assert.deepEqual(backend.requests, ["/health", "/api/v1/system/providers/state?providerId=claude-code"]);
+  assert.deepEqual(backend.requests, ["/health", "/api/v1/system/providers/state?providerId=claude-code&hostId=host_1"]);
   assert.deepEqual(backend.daemonRequests, ["/status"]);
 });
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### The session provider
+
+- **A bb server with several machines.** Readiness, and the checks a launch runs first, ask bb for the provider state of the machine the deployment's host daemon is on (`&hostId=`), not for the server's own machine. On a server whose own machine runs no threads, a deployment on another machine was refused with "bb reports its claude-code provider as not_installed". A bb that answers nothing for a machine is asked the plain question, as before.
+
 ## 0.8.0
 
 The plugin gets the **Board**: an agent's questions and facts in bb, answered from bb. Every agent's panel now has four tabs, and the panel never changes tab by itself.

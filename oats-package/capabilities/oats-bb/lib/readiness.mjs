@@ -65,6 +65,8 @@ export async function backendProblems(settings, { deadline = Date.now() + 16_000
   const problems = [];
   const add = (code, status, message) => problems.push({ code, message, status });
   const left = (cap) => Math.min(cap, deadline - Date.now());
+  /** The machine of bb's this deployment's threads run on: the one its host daemon says it is. */
+  let hostId = null;
 
   // Trust: bb's loopback port is open to every local user's processes, unlike tmux's
   // socket in its 0700 directory. Someone must have said who shares this machine.
@@ -129,6 +131,7 @@ export async function backendProblems(settings, { deadline = Date.now() + 16_000
     const setKey = settings.daemonKey === "daemon" ? (settings.hostDaemonPort != null ? `settings.oats.bb.daemon and ${PORT_KEY}, which name one daemon` : "settings.oats.bb.daemon")
       : settings.daemonKey === "hostDaemonPort" ? PORT_KEY : `${PORT_KEY} where this bb's host daemon is not on bb's default port`;
     const status = await http(`${daemon}/status`, left(HTTP_TIMEOUT_MS));
+    if (status.ok && isObject(status.value) && typeof status.value.hostId === "string" && status.value.hostId !== "") hostId = status.value.hostId;
     if (!status.ok) {
       add("E_BACKEND_UNREACHABLE", "unavailable", `bb's host daemon at ${daemon} does not answer (${status.message}): start bb-app, or set ${setKey}`);
     } else if (!isObject(status.value) || typeof status.value.connected !== "boolean") {
@@ -154,7 +157,7 @@ export async function backendProblems(settings, { deadline = Date.now() + 16_000
     }
   }
   if (server) {
-    const { problem, provider } = await providerState(server, bbProvider, http, left(PROVIDER_STATE_TIMEOUT_MS));
+    const { problem, provider } = await providerState(server, bbProvider, http, left(PROVIDER_STATE_TIMEOUT_MS), hostId);
     if (problem !== null) problems.push(problem);
     else if (bbProvider === BB_PROVIDER.pi) {
       // bb reports no account for pi: pi keeps its own logins and model configuration.
@@ -170,7 +173,7 @@ export async function backendProblems(settings, { deadline = Date.now() + 16_000
   // A pi launch also needs bb's pi to load the home's skills and to leave the agent's
   // mail alone: read from the pi configuration bb's server runs with, never changed here.
   if (harness === "pi") problems.push(...await piConfiguration(settings, bb));
-  return { problems, server, daemon, bb, listable: server !== null && cliRuns, credential };
+  return { problems, server, daemon, bb, listable: server !== null && cliRuns, credential, hostId };
 }
 
 /** Whether the host daemon that answered at `daemon` (its /status named `hostId`) is a
@@ -196,11 +199,23 @@ async function daemonOfServer(bb, hostId, { daemon, server, port }) {
 
 /** What bb says of one of its providers. → { problem: {code, status, message} | null,
  *  provider: bb's entry | null }. */
-async function providerState(server, bbProvider, http, timeoutMs) {
+async function providerState(server, bbProvider, http, timeoutMs, hostId = null) {
   const problem = (status, message) => ({ problem: { code: "E_BACKEND_NOT_READY", message, status }, provider: null });
-  const state = await http(`${server}/api/v1/system/providers/state?providerId=${bbProvider}`, timeoutMs);
-  const provider = state.ok && isObject(state.value) && Array.isArray(state.value.providers)
-    ? state.value.providers.find((entry) => isObject(entry) && entry.providerId === bbProvider) : null;
+  const entryOf = (state) => (state.ok && isObject(state.value) && Array.isArray(state.value.providers)
+    ? state.value.providers.find((entry) => isObject(entry) && entry.providerId === bbProvider) ?? null : null);
+  // A bb server with several machines answers the plain question for its OWN machine, which may run no
+  // thread at all. This deployment's threads run on the machine of its host daemon, so that machine is
+  // the one asked about. A bb that gives no entry for it is asked the plain question, as before.
+  const deadline = Date.now() + timeoutMs;
+  let state = { ok: false, message: "not asked" }, provider = null;
+  if (hostId !== null) {
+    state = await http(`${server}/api/v1/system/providers/state?providerId=${bbProvider}&hostId=${encodeURIComponent(hostId)}`, timeoutMs);
+    provider = entryOf(state);
+  }
+  if (provider === null || typeof provider.status !== "string") {
+    state = await http(`${server}/api/v1/system/providers/state?providerId=${bbProvider}`, Math.max(1, deadline - Date.now()));
+    provider = entryOf(state);
+  }
   if (!provider || typeof provider.status !== "string") {
     return problem("unavailable", `bb did not report its ${bbProvider} provider's status (${state.ok ? `no ${bbProvider} entry` : state.message})`);
   }
@@ -238,9 +253,9 @@ export const PI_MODEL_CHECK_OFF = Object.freeze({ code: "session-provider-pi-mod
  *  is off (PI_MODEL_CHECK_OFF). A warning here, because a deployment that runs Claude
  *  alone is ready; the launch itself, and the check of a planned pi launch, refuse.
  *  → warnings. */
-async function piWarnings(settings, { server, bb, http = getJson, deadline = Date.now() + 16_000 }) {
+async function piWarnings(settings, { server, bb, http = getJson, deadline = Date.now() + 16_000, hostId = null }) {
   if (!server) return [];
-  const { problem, provider } = await providerState(server, BB_PROVIDER.pi, http, Math.min(PROVIDER_STATE_TIMEOUT_MS, deadline - Date.now()));
+  const { problem, provider } = await providerState(server, BB_PROVIDER.pi, http, Math.min(PROVIDER_STATE_TIMEOUT_MS, deadline - Date.now()), hostId);
   // No word of bb's on pi, or pi not installed in it: this bb runs no pi, and nothing is said.
   if (provider === null || provider.status === "not_installed") return [];
   const found = [...(problem !== null ? [problem] : []), ...await piConfiguration(settings, bb)];
@@ -321,12 +336,12 @@ function hostDaemonPortWarning(settings, daemon) {
 }
 
 export async function readinessResult(settings, options = {}) {
-  const { problems, bb, listable, credential, server, daemon } = await backendProblems(settings, options);
+  const { problems, bb, listable, credential, server, daemon, hostId } = await backendProblems(settings, options);
   // (Claude's sandbox is nothing a pi launch runs in: its planned launch is not told of bubblewrap.)
   const warnings = options.harness === "pi" ? [] : sandboxRuntimeWarning(settings, options.env ?? process.env);
   warnings.push(...hostDaemonPortWarning(settings, daemon));
   // With no planned launch, the harness is not known: Claude's state is the problem above, and pi's is said here.
-  if ((options.harness ?? null) === null && !problems.some((problem) => problem.code === "E_BACKEND_UNREACHABLE")) warnings.push(...await piWarnings(settings, { server, bb, http: options.http, deadline: options.deadline }));
+  if ((options.harness ?? null) === null && !problems.some((problem) => problem.code === "E_BACKEND_UNREACHABLE")) warnings.push(...await piWarnings(settings, { server, bb, http: options.http, deadline: options.deadline, hostId }));
   if (listable) {
     try { warnings.push(...await orphanedThreads(bb, options)); }
     catch (error) {

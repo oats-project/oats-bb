@@ -119,6 +119,13 @@ export async function fakeBackend(t, overrides = {}) {
   const server = await listen((req, res) => {
     requests.push(req.url);
     if (req.url === "/health") return json(res, 200, state.health);
+    // The machine's own provider state (`&hostId=`), which the provider asks first: this bb answers it for its one
+    // machine as it answers the plain question. `state.hostProviders` gives another answer per machine (a bb with
+    // several: `{ host_1: { "claude-code": {...} } }`), and `false` makes this a bb that knows no such question.
+    const scoped = /^\/api\/v1\/system\/providers\/state\?providerId=([a-z-]+)&hostId=([A-Za-z0-9_]+)$/.exec(req.url);
+    if (scoped !== null && state.hostProviders === false) return json(res, 200, { providers: [] });
+    if (scoped !== null && state.hostProviders?.[scoped[2]] !== undefined) { const entry = state.hostProviders[scoped[2]][scoped[1]]; return json(res, 200, { providers: entry ? [entry] : [] }); }
+    if (scoped !== null) req.url = `/api/v1/system/providers/state?providerId=${scoped[1]}`;
     if (req.url === "/api/v1/system/providers/state?providerId=claude-code") {
       if (state.providerRaw !== undefined) { res.writeHead(200, { "content-type": "application/json" }); return res.end(state.providerRaw); }
       return json(res, state.providerHttpStatus, state.providerHttpStatus === 200 ? { providers: state.provider ? [state.provider] : [] } : { code: "error" });

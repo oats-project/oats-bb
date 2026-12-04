@@ -9,7 +9,7 @@ import { CHANGED_FILES_MAX, hostContract, hostSignals, REALTIME_CHANGED, type sn
 import { UNCONFIRMED_ISSUE } from "../contract/shared.js";
 import { codes, type KernelError } from "../kernel/result.js";
 import { withEvents, type EventsSaid } from "../model/events.js";
-import { DEFAULT_PAGES } from "../model/pages.js";
+import { DEFAULT_PAGES, DEFAULT_TITLE } from "../model/pages.js";
 import type { Agent } from "../model/types.js";
 import { actLine, callerOf, isAct, outcomeOf, type Act, type ActVerb, type Asker, type HoldReason, type Subject } from "./act-log.js";
 
@@ -157,8 +157,23 @@ export function createCore(bb: BbPluginApi) {
       type: "string",
       label: "Pages shown",
       description:
-        "The plugin's pages that are shown, by id, separated by commas: home, souls, capabilities, teams, machines (the default: all five; the last four are the Workspace page's tabs) and automations (not shown by default).",
+        "The plugin's pages that are shown, by id, separated by commas, as tabs of its one entry in bb's navigation: automations, home (the agents), souls, capabilities, teams, machines (the default: all six). The entry opens the first of them.",
       default: DEFAULT_PAGES,
+    },
+    // Read by the app alone (app/mode.ts): the name of the plugin's one entry in bb's navigation.
+    title: {
+      type: "string",
+      label: "Name in bb",
+      description: "The name of the plugin's entry in bb's navigation and of its pages. A change shows in the navigation after bb's window is loaded once more.",
+      default: DEFAULT_TITLE,
+    },
+    // Read by the app alone (app/mode.ts): whether the plugin draws the sidebar's thread list itself.
+    threadList: {
+      type: "boolean",
+      label: "Own thread list",
+      description:
+        "Off (the default): bb's own thread list stays, and the plugin adds one entry to bb's navigation. On: the plugin draws the sidebar's thread list itself, the OATS agents as a tree and every other thread under them. A change shows after bb's window is loaded once more.",
+      default: false,
     },
     // Read by Automations alone (server/automations.ts). It changes nothing of where OATS is read: a change of it makes no other roster.
     reports: {

@@ -58,7 +58,7 @@ export async function launchBrowser({ chromium = "chromium", out, base }) {
    * Settings, Appearance writes: "light", "dark" or "system") and, when it loads, puts the class
    * `dark` on the document's root for "dark". It is set before any script of bb runs.
    */
-  async function page(viewport, { theme } = {}) {
+  async function page(viewport, { theme, ownThreadList = true } = {}) {
     const { browserContextId } = await send("Target.createBrowserContext");
     const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
@@ -66,6 +66,11 @@ export async function launchBrowser({ chromium = "chromium", out, base }) {
     await cdp("Page.enable");
     await cdp("Runtime.enable");
     if (theme !== undefined) await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `if (location.protocol.startsWith("http")) localStorage.setItem("bb.theme", ${JSON.stringify(theme)});` });
+    // The plugin registers its own thread list only in a window that last read its setting `threadList` as on
+    // (app/mode.ts keeps that in the browser's storage, for the next load). Every page here is a new browser
+    // context, with no load before it: the scenes of the sidebar get the value a second load would have.
+    // `ownThreadList: false` is a window as a fresh install has it: bb's own thread list.
+    if (ownThreadList) await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `if (location.protocol.startsWith("http")) localStorage.setItem("oats.threadList", "true");` });
     await cdp("Emulation.setDeviceMetricsOverride", { width: viewport.width, height: viewport.height, deviceScaleFactor: 1, mobile: viewport.mobile });
     if (viewport.mobile) await cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
 

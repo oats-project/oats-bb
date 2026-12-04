@@ -32,7 +32,7 @@ agents, their homes, identities and mail are OATS's and aweb's.
 - **A thread archived or deleted in bb** takes the agent out of the tree. Nothing is retired: the
   agent stays on its soul's page (Workspace › Souls) in the roster's words ("archived in bb",
   "deleted in bb"), with its acts (Start…, Retire…).
-- **Spawn** with **New agent** (under the sidebar's roster, and first on the home): the form's own page.
+- **Spawn** with **New agent** (first on the home, the Agents tab; and under the roster where the plugin draws the sidebar): the form's own page.
   Choose the soul; the rest is optional: an opening instruction (empty: the agent starts and
   waits), the harness and the model (the defaults are the kernel's), a relationship to another
   agent, a name (lower-case letters, digits and dashes; empty: the kernel numbers it). "What will
@@ -54,12 +54,17 @@ agents, their homes, identities and mail are OATS's and aweb's.
 
 ## Where things are
 
-- Sidebar: the workspace line, Souls, Capabilities, Teams, Machines, Automations, then the agents (one that waits carries its mark; bb's badge counts them)
-  as a tree (children under parents), then bb's other threads.
+- The plugin's ONE entry in bb's navigation (named "OATS" unless the plugin's setting `title` names
+  it otherwise; bb's badge on it counts the agents that wait). It opens Automations; the tab strip at
+  the top of every page leads to the rest: Automations, Agents (the home), Souls, Capabilities,
+  Teams, Machines.
+- bb's own thread list: each agent is a bb thread in it. Only where the plugin's setting
+  `threadList` is on does the plugin draw the sidebar itself: the workspace line, the agents as a
+  tree (children under parents; one that waits carries its mark), the plugin's pages, then bb's
+  other threads.
 - Under an agent's thread header, one line of chips: soul, instance, aweb alias, parent (a link
   when the parent runs in bb), number of children, home, and `OATS`, which opens the home.
-- OATS home (the Bot entry in bb's navigation, with a count when agents need you; the same view is
-  the OATS tab of a thread that is no agent's): **Needs you** first, one card per agent that waits
+- OATS home (the Agents tab of the plugin's pages): **Needs you** first, one card per agent that waits
   (who, how long it has waited, what it asks), then tiles for Agents and the pages this release
   shows, **Working** and **Unread**.
   A card offers the answer the request takes: bb's choices as buttons (an approval, a question

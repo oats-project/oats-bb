@@ -52,3 +52,22 @@ test("lists that cannot be read leave the row without a mark, and the sidebar as
   expect(mark(row)).toBeNull();
   expect(slot.getByTestId("oats-tree")).toBeTruthy();
 });
+
+// The strip at the top of every page of the plugin carries the same mark on its Automations tab:
+// with bb's own thread list (the release's default) it is where the mark shows.
+test("the strip's Automations tab carries the same dot while a last run failed, and none without one", async () => {
+  const app = await loadApp();
+  const home = app.navPanels.find((candidate) => candidate.id === "home")!;
+  const failed = renderSlot<{ subPath: string }, Contract>(home, { subPath: "" }, { rpc: handlers({ automations: lists() }), sidebarThreads: sidebarThreads() });
+  const tab = await failed.findByTestId("oats-tab-automations");
+  await waitFor(() => expect(mark(tab)).not.toBeNull());
+  expect(mark(tab)!.getAttribute("aria-label")).toBe("Automations, a run failed");
+  failed.unmount();
+  resetApp();
+  const calm = schedules();
+  const none = renderSlot<{ subPath: string }, Contract>(home, { subPath: "" }, { rpc: handlers({ automations: lists({ ...calm, rows: calm.rows.filter((row) => row.name !== "hourly-check" && row.name !== "legacy-herdr") }) }), sidebarThreads: sidebarThreads() });
+  const quiet = await none.findByTestId("oats-tab-automations");
+  await waitFor(() => expect(none.inspection.rpcCalls.some((call) => call.method === "automations")).toBe(true));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(mark(quiet)).toBeNull();
+});

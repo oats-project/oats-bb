@@ -9,6 +9,7 @@ import { forgetOpened } from "../../app/roster/fold";
 import { forgetOpenAgent } from "../../app/roster/open-agent";
 import { forgetActed } from "../../app/roster/reading";
 import { forgetCli } from "../../app/home/cli";
+import { ownThreadListWhenUnset } from "../../app/mode";
 import { PAGE_IDS, showEveryPageWhenUnset } from "../../app/workspace/pages";
 import type { Agent } from "../../model/types";
 import * as automations from "../automations/handlers";
@@ -24,8 +25,11 @@ import * as workspace from "../workspace/handlers";
 import { fixtureAgents, fixtureThreads } from "./fixtures";
 
 // The unit tests draw every page: a slot rendered with no settings stands for a deployment that
-// shows them all. A deployment that shows the home alone is what a test names: `settings: { pages: "home" }`; the release's default (the home and the Workspace page's four tabs) is `showEveryPageWhenUnset(false)`.
+// shows them all. A deployment that shows the home alone is what a test names: `settings: { pages: "home" }`; the release's default (all six pages: Automations, the home and the Workspace page's four tabs) is `showEveryPageWhenUnset(false)`.
 showEveryPageWhenUnset(true);
+// And the plugin's own thread list: the tests of the sidebar, and of what the plugin says on every thread beside it,
+// run as a deployment whose setting `threadList` is on. The release's default (bb's own list) is `ownThreadListWhenUnset(false)`.
+ownThreadListWhenUnset(true);
 /** Every page's id, for a test that names the setting. */
 export const ALL_PAGES = PAGE_IDS.join(", ");
 

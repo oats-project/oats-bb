@@ -4,6 +4,15 @@
 
 ### The plugin
 
+- **The plugin is quiet by default.** It no longer takes bb's sidebar, and it adds nothing to a thread that is no OATS agent's.
+  - bb's own thread list stays. The plugin's thread list (the agents as a tree) is now behind the new setting `threadList`, off by default.
+  - bb's navigation has ONE entry of the plugin. It opens Automations, and one tab strip at the top of every page leads to the rest: Automations, Agents (the home), Souls, Capabilities, Teams, Machines.
+  - The new setting `title` names that entry (default "OATS").
+  - `title` and `threadList` are read by a window for its next load: a change of either shows after bb's window is loaded once more.
+  - The default of `pages` is now all six pages, Automations first.
+  - The plugin's tab in a thread's side panel is on an agent's thread only. While OATS cannot be read, a thread's header and menu say nothing of it; the plugin's pages say it.
+  - With `threadList` on, the sidebar, the tab on every thread and the notices on every thread are as they were in 0.8.0.
+
 - **Run reports on Automations.** The kernel says that a run was launched, never what it did, for whom, or whether it worked. A workspace whose capability keeps that record can now show it in bb.
   - Set the new setting `reports` to that capability's command namespace. Empty, the default, nothing changes: no process runs and nothing new is drawn.
   - A schedule's or a trigger's row then says who its last run was for, how it ended and when ("For Jonathan", "Done · 2 h ago"), and its summary in one line. A run that failed, was blocked or ended without a report is marked as a failed last run is; one that waits for a person reads "Needs an answer".

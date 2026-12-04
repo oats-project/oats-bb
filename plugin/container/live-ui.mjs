@@ -394,8 +394,9 @@ async function untilSnapshot(matches, seconds = 30) {
  * A page of one viewport in one theme, whose screenshots carry the theme in their name and are each
  * followed by the contrast check of what the plugin draws on the page at that moment.
  */
-async function themedPage(browser, viewport, theme, at) {
-  const page = await browser.page(viewport, { theme });
+async function themedPage(browser, viewport, theme, at, { quiet = false } = {}) {
+  // (`quiet`: a stage of the release's default, bb's own thread list: its windows never read the setting `threadList` as on.)
+  const page = await browser.page(viewport, { theme, ownThreadList: !quiet });
   const shot = page.shot;
   // `plugin: false`: a scene in which the plugin may draw nothing (a thread while OATS cannot be read).
   // `targets: true`: every control of the plugin in the page is as high as a person can press (32 px, 44 at phone width).
@@ -492,8 +493,9 @@ const BUILT_IN = {
       await untilSnapshot((snapshot) => snapshot.ok === true && snapshot.agents.some((agent) => agent.instance === "weekly-digest-helper" && agent.threadId === "thr_digest"));
     },
   },
-  // The release's default: the home and the Workspace page with its four tabs are shown (not
-  // Automations), with the setting left as installed (unset: `pagesAsInstalled`). Every other stage runs with all pages shown (live.sh,
+  // The release's default is the stage "quiet" (scenes/quiet.mjs): the setting `pages` left as installed, and bb's own thread list.
+  // "pages-default" is a deployment that leaves Automations out (the home and the Workspace page with its four tabs: the default
+  // of the releases before Automations was shown). Every other stage runs with all pages shown (live.sh,
   // which sets all six; this stage sets them again when it leaves); the scenes of this one assert what is absent. `pages(value)` is for a
   // scene that needs another set: it changes the setting; the scene then opens its page and waits on what it reads.
   // A deployment that is mostly tmux agents (tmuxRoster, above): what a person who ran OATS on tmux sees first.
@@ -557,7 +559,7 @@ const BUILT_IN = {
     label: "PG",
     enter: async ({ threads }) => {
       fake({ status: { stdout: statusWithRealIds(threads) } });
-      pagesAsInstalled(); // the setting left as installed: unset
+      bb("plugin", "config", "oats", "set", "pages", "home, souls, capabilities, teams, machines"); // every page but Automations
       // The fixtures' roster is WAITED for: the stage before this one drew another (found by a run whose
       // image of this stage was the tmux roster's).
       await untilSnapshot((snapshot) => snapshot.ok === true && snapshot.agents.some((agent) => agent.instance === "weekly-digest-helper") && snapshot.agents.length === 8);
@@ -974,11 +976,11 @@ try {
     const wantsHold = !(stage.tellsAThread === true || TELLS_A_THREAD.has(name) || name === "local-roster");
     if (wantsHold !== holdsNow) await (wantsHold ? holdWorking : releaseWorking)(name);
     try {
-      await stage.enter({ fake, statusWithRealIds, threads, untilSnapshot });
+      await stage.enter({ fake, statusWithRealIds, threads, untilSnapshot, bb, pagesAsInstalled });
       for (const theme of THEMES) {
         for (const viewport of VIEWPORTS) {
           const at = `${stage.label} ${theme} ${viewport.name}`;
-          const page = await themedPage(browser, viewport, theme, at);
+          const page = await themedPage(browser, viewport, theme, at, { quiet: stage.quiet === true });
           try {
             for (const scene of mine) {
               const given = { page, at, viewport, theme, threads, fixtureThreads, check, sleep, pages, ALL_PAGES, pilot: PILOT, record: (changes) => record(threads, changes), fake, tmuxStatus: (as, roster) => tmuxRoster(threads, as, roster), ownThreads, recordFor: (who, what) => recordFor(threads, who, what), statusAnsweredSinceRecord, retitle: (fixtureId, title) => void bb("thread", "update", threads.get(fixtureId).id, "--title", title) /* bb's own rename of a thread */, snapshot: () => rpc("snapshot") /* the server's roster as the app gets it now, with no read asked */ };
@@ -998,7 +1000,7 @@ try {
         }
       }
     } finally {
-      await stage.leave?.({ fake, statusWithRealIds, threads, untilSnapshot });
+      await stage.leave?.({ fake, statusWithRealIds, threads, untilSnapshot, bb, pages, ALL_PAGES });
     }
   }
   const unknown = scenes.filter((scene) => !(scene.stage in BUILT_IN) && !(scene.stage in stages));

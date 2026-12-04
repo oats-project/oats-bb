@@ -12,6 +12,7 @@
 import { definePluginApp } from "@get-bb/plugin-sdk/app";
 import * as automations from "./app/automations";
 import * as board from "./app/board";
+import * as entry from "./app/entry";
 import * as home from "./app/home";
 import * as lifecycle from "./app/lifecycle";
 import * as panel from "./app/panel";
@@ -21,6 +22,7 @@ import * as spawn from "./app/spawn";
 import * as workspace from "./app/workspace";
 
 export default definePluginApp((app) => {
+  entry.register(app);
   roster.register(app);
   home.register(app);
   workspace.register(app);

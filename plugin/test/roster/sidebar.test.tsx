@@ -1276,8 +1276,8 @@ test("while bb is still reading the settings no page is known to be shown or hid
     const loading = pagesOf({ values: undefined, isLoading: true });
     expect([loading.known, loading.has("home"), loading.has("souls")]).toEqual([false, false, false]);
     const unavailable = pagesOf({ values: undefined, isLoading: false });
-    // The default: the home and the Workspace page's four tabs; not Automations.
-    expect([unavailable.known, unavailable.has("home"), unavailable.has("souls"), unavailable.has("machines"), unavailable.has("workspace"), unavailable.has("automations")]).toEqual([true, true, true, true, true, false]);
+    // The default: all six pages (Automations, the home, the Workspace page's four tabs).
+    expect([unavailable.known, unavailable.has("home"), unavailable.has("souls"), unavailable.has("machines"), unavailable.has("workspace"), unavailable.has("automations")]).toEqual([true, true, true, true, true, true]);
     const read = pagesOf({ values: { pages: "home, Souls" }, isLoading: false });
     expect([read.known, read.has("home"), read.has("souls"), read.has("teams")]).toEqual([true, true, true, false]);
     // The Workspace page is there while one of its tabs is, and not with the home alone.

@@ -45,7 +45,9 @@ const STATUS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "test",
 /** The machine's name as bb shows it (roster.mjs): no card and no row of the home says it. */
 const MACHINE = process.env.MACHINE_NAME || hostname();
 const HOME = "/plugins/oats/home";
-const PAGE = testId("oats-home-page");
+// The home's own content: the page's panel, under the strip of the plugin's pages (app/workspace/Workspace.tsx, Frame).
+const PANE = testId("oats-home-page");
+const PAGE = `${PANE} #oats-workspace-panel`;
 const within = (id) => `${PAGE} ${testId(id)}`;
 const click = (selector) => `document.querySelector(${JSON.stringify(selector)}).click()`;
 const card = (instance) => `${PAGE} [data-testid="oats-needs-card"][data-instance="${instance}"]`;
@@ -225,7 +227,7 @@ async function sound(page, viewport, check, at, what) {
 }
 /** Brings a part of the home to the top of what is seen for its image, with half of the gap above it and nothing of the part before it. → whether its start is in view. */
 const bring = (selector) =>
-  `(() => { const part = document.querySelector(${JSON.stringify(selector)}); if (!part) return false; part.scrollIntoView({ block: "start" }); const pane = document.querySelector(${JSON.stringify(PAGE)}); pane.scrollTop = Math.max(0, pane.scrollTop - 8); const box = part.getBoundingClientRect(); return box.top >= 0 && box.top < innerHeight - 80; })()`;
+  `(() => { const part = document.querySelector(${JSON.stringify(selector)}); if (!part) return false; part.scrollIntoView({ block: "start" }); const pane = document.querySelector(${JSON.stringify(PANE)}); pane.scrollTop = Math.max(0, pane.scrollTop - 8); const box = part.getBoundingClientRect(); return box.top >= 0 && box.top < innerHeight - 80; })()`;
 async function shown(page, check, at, selector, what) {
   const inView = await page.evaluate(bring(selector));
   check(inView === true, `${at} ${what} is in view for its image, from its start`, inView);
@@ -494,7 +496,7 @@ export default [
   },
   {
     stage: "pages-default",
-    name: "the release's default: the home has a tile for each tab of the Workspace page, and none for Automations",
+    name: "a deployment that leaves Automations out: the home has a tile for each tab of the Workspace page, and none for Automations",
     run: async ({ page, at, viewport, check: plain }) => {
       const check = printing(plain);
       check(await open(page, within("oats-home-needs")), `${at} the home draws who needs the person`, await page.evaluate(textOf(PAGE)));

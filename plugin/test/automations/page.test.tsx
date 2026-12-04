@@ -12,6 +12,8 @@ import { AT, OATS } from "./handlers";
 import { schedules, statusOf, triggers } from "./fixtures";
 
 afterEach(resetApp);
+/** The page's own two tabs (Schedules, Triggers), under the strip of the plugin's pages. */
+const kindTabs = (slot: { getByRole(role: string, options: { name: string }): HTMLElement }) => within(slot.getByRole("tablist", { name: "Automations" })).getAllByRole("tab");
 
 async function page(subPath = "", over: Partial<Handlers> = {}) {
   const app = await loadApp();
@@ -44,14 +46,14 @@ describe("the lists", () => {
   it("are read once, and Schedules shows first with both counts", async () => {
     const slot = await page();
     expect(await slot.findAllByTestId("oats-automation-row")).toHaveLength(11);
-    expect(slot.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Schedules11", "Triggers7"]);
+    expect(kindTabs(slot).map((tab) => tab.textContent)).toEqual(["Schedules11", "Triggers7"]);
     expect(calls(slot)).toEqual(["automations"]);
   });
 
   it("a tab is a route: choosing Triggers navigates, and its route shows its list", async () => {
     const slot = await page();
     await slot.findAllByTestId("oats-automation-row");
-    fireEvent.click(slot.getAllByRole("tab")[1]!);
+    fireEvent.click(kindTabs(slot)[1]!);
     expect(slot.inspection.navigateCalls).toEqual([{ method: "toPluginPanel", path: "automations", options: { subPath: "triggers" } }]);
     resetApp();
     const triggersPage = await page("triggers");
@@ -71,7 +73,7 @@ describe("the lists", () => {
     });
     const alert = await slot.findByRole("alert");
     expect(alert.textContent).toBe("Schedules could not be readNothing can be shown of this deployment's schedules until they are read.E_SCHEDULE_INVALID▸Details/abs/deployment/oats-schedules.json must be {version: 1|2, jobs: {}}Retry");
-    expect(slot.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Schedules", "Triggers7"]);
+    expect(kindTabs(slot).map((tab) => tab.textContent)).toEqual(["Schedules", "Triggers7"]);
     fireEvent.click(within(alert).getByText("Retry"));
     await waitFor(() => expect(calls(slot)).toEqual(["automations", "refresh", "automations"]));
   });
@@ -150,7 +152,7 @@ describe("what cannot be shown at all (D-285)", () => {
     // Retry asks the server to read OATS again.
     fireEvent.click(within(gate).getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(named.inspection.rpcCalls.filter((call) => call.method === "refresh")).toHaveLength(1));
-    expect(named.getAllByRole("tab")).toHaveLength(2);
+    expect(kindTabs(named)).toHaveLength(2);
     resetApp();
     const slot = await page("", { automations: () => ({ at: AT, hostId: "host_checks", oats: OATS, schedule: refused, trigger: refused }) });
     expect((await slot.findByTestId("oats-automations-gate")).textContent).toBe("OATS is not installed on this machine▸DetailsInstall OATS there, or set the path to oats in the plugin's settings.OATS_NOT_FOUND: `oats` could not be run (ENOENT)RetryOpen settings");

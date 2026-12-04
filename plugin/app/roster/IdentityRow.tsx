@@ -3,6 +3,7 @@
 // reason, the act that applies) and the way to the instance panel, which holds who the agent is
 // (its soul, its parent and children, its messaging ID). The block wraps: nothing in it is cut or
 // scrolls out of sight, at any width.
+import { ownThreadList } from "../mode";
 import { focusBoardQuestion } from "../board/focus";
 import { showPanelTab } from "../panel/Panel";
 import {
@@ -66,6 +67,8 @@ export function IdentityRow({ threadId }: ExperimentalThreadHeaderRowProps) {
   const reading = useReading(oats.phase === "ready" ? (oats.nodeByThread.get(threadId)?.agent.instance ?? null) : null);
   if (oats.phase === "loading") return null; // nothing is known yet; the sidebar says that OATS is being read
   if (oats.phase === "failed") {
+    // With bb's own thread list (the default) the plugin says nothing on a thread it does not know to be an agent's.
+    if (!ownThreadList()) return null;
     // Whether this thread is an agent's is not known: say that OATS cannot be read, never nothing.
     return (
       // (The one notice's line, as over a roster kept as last read: it counts as this screen's notice, so the sidebar beside it says its title alone.)

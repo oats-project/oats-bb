@@ -110,6 +110,9 @@ sh "$PLUGIN/container/no-toolchain-fetch.sh" || { fail "bb fetched its build too
 # what a release shows): each page's scenes run. The stage "pages-default" of live-ui.mjs puts the
 # default back for its scenes, and asserts what is then absent.
 bb plugin config oats set pages "$ALL_PAGES" > /dev/null
+# And the plugin's own thread list is on (its setting `threadList`; off in a release, where bb's own list stays): the
+# scenes of the sidebar, and of what the plugin says beside it, run. The stage "quiet" of live-ui.mjs turns it off.
+bb plugin config oats set threadList true > /dev/null
 bb plugin list | grep -q '^oats@.* running' && pass "the plugin is installed and running" || { fail "the plugin is not running"; bb plugin list; }
 
 # ---- L1

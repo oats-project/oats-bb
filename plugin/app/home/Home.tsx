@@ -32,6 +32,7 @@ import { RowFacts } from "../ui/row-facts";
 import { Button, Card, Code, CopyButton, Disclosure, Empty, Fact, Facts, INPUT, Loading, Mark, Notice, Page, Section, State, StatusLine, TARGET, plainClick } from "../ui";
 import { refusalLines, shown } from "../ui/text";
 import { agentName, waitingLabel } from "../ui/words";
+import { Frame } from "../workspace/Workspace";
 import { hasNewAgent, newAgentHeld, openNewAgent, pageTiles, usePagesShown } from "../workspace/pages";
 import type { PageLink } from "../workspace/pages";
 import { forgetAgent, forgetAgents, getAgentTab, openAgentPage, rememberAgent, rememberedAgent } from "./agent-tab";
@@ -1010,9 +1011,9 @@ export function HomePage({ subPath }: PluginNavPanelProps) {
   const navigate = useBbNavigate();
   const agents = subPath.split("/").find((segment) => segment !== "") === AGENTS;
   return (
-    <Page testId="oats-home-page">
+    <Frame tab="home" testId="oats-home-page" gap="gap-4">
       <Sections oats={oats} visible agents={agents} onBack={() => navigate.toPluginPanel("home")} />
-    </Page>
+    </Frame>
   );
 }
 

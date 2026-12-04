@@ -117,7 +117,7 @@ const scenes = [
     name: "the two lists",
     run: async ({ page, at, viewport, check }) => {
       await open(page, "", ROW);
-      const tabs = await settle(page, texts('[role="tab"]'), ["Schedules 11", "Triggers 7"]);
+      const tabs = await settle(page, texts('[role="tablist"][aria-label="Automations"] [role="tab"]'), ["Schedules 11", "Triggers 7"]);
       check(JSON.stringify(tabs) === JSON.stringify(["Schedules 11", "Triggers 7"]), `${at} Automations shows its two tabs with their counts`, JSON.stringify(tabs));
       const groups = await settle(page, texts(`${testId("oats-automations-group")} h3`), [`Runs on ${MACHINE} 7`, "Needs attention here 3", "Runs elsewhere 1"]);
       check(JSON.stringify(groups) === JSON.stringify([`Runs on ${MACHINE} 7`, "Needs attention here 3", "Runs elsewhere 1"]), `${at} the schedules are grouped by where they run`, JSON.stringify(groups));
@@ -628,7 +628,7 @@ const scenes = [
       check(failed === "Schedules could not be read Nothing can be shown of this deployment's schedules until they are read. E_SCHEDULE_INVALID ▸ Details Retry", `${at} a list the kernel refuses says so in a person's words, its code after, with Details and Retry`, failed);
       const failedSays = await opened(page, testId("oats-automations-failed"), "must be");
       check(failedSays.includes("/abs/deployment/oats-schedules.json must be {version: 1|2, jobs: {}}"), `${at} under Details the refused list shows the kernel's message`, failedSays);
-      const tabs = await settle(page, texts('[role="tab"]'), ["Schedules 11", "Triggers 7"]);
+      const tabs = await settle(page, texts('[role="tablist"][aria-label="Automations"] [role="tab"]'), ["Schedules 11", "Triggers 7"]);
       check(JSON.stringify(tabs) === JSON.stringify(["Schedules", "Triggers 7"]), `${at} the other list is still read`, JSON.stringify(tabs));
       await page.shot(`automations-${viewport.name}-failed`, { targets: true });
     },

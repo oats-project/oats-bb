@@ -2,6 +2,7 @@
 // bb's palette with a shortcut each (rebound in bb's Keyboard settings), as buttons another
 // feature places (`AgentActs`), and the overlay that draws their dialogs. Every way in opens the
 // act's dialog: nothing runs on one press.
+import { ownThreadList, useRememberSettings } from "../mode";
 import { useEffect, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { PluginAppBuilder, PluginCommandRegistration, PluginCommandShortcut, PluginThreadAction, PluginThreadActionItemInput } from "@get-bb/plugin-sdk/app";
@@ -212,6 +213,8 @@ onWindowReset(() => {
   roster = null;
 });
 function Overlay() {
+  // The one slot that is drawn on every screen: it keeps what the settings say for the window's next load (app/mode.ts).
+  useRememberSettings();
   const oats = useOats();
   roster = oats;
   // A thread that bb archived or deleted under an agent that ran: told at once, and it stays (a warning,
@@ -352,6 +355,8 @@ export function register(app: PluginAppBuilder): void {
     useData: useActionData,
     item: ({ data }: PluginThreadActionItemInput<ActionData>): PluginThreadAction | null => {
       const { oats, slow } = data;
+      // With bb's own thread list (the default) the plugin adds nothing to the menu of a thread it does not know to be an agent's.
+      if (!ownThreadList()) return null;
       if (oats.phase === "failed") {
         return { label: "OATS agents: can't be read", detail: failureWords(oats, oats.machine).title, icon: ICON.oats, disabled: true, run: () => undefined };
       }

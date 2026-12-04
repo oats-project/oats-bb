@@ -10,7 +10,7 @@ import type { AutomationKind, AutomationRow, RunReport, TriggerStatus } from "..
 import { attempt, errorMessage, useRead } from "../store";
 import type { Contract, Result } from "../store";
 import { HELD_REASON, isUnreadable, Unreadable } from "../roster/unreadable";
-import { Page } from "../ui";
+import { Frame } from "../workspace/Workspace";
 import { useActs } from "./acts";
 import { HereContext } from "./here";
 import { PAGE_REREAD_MS, useAutomations } from "./read";
@@ -227,7 +227,7 @@ export function AutomationsPage({ subPath }: PluginNavPanelProps) {
 
   return (
     <HereContext.Provider value={here}>
-    <Page testId="oats-automations-page">
+    <Frame tab="automations" testId="oats-automations-page" gap="gap-4">
       {acts.dialog}
       <View
         rowActs={acts}
@@ -253,7 +253,7 @@ export function AutomationsPage({ subPath }: PluginNavPanelProps) {
         canOpenCapability={canOpenCapability}
         onOpenCapability={onOpenCapability}
       />
-    </Page>
+    </Frame>
     </HereContext.Provider>
   );
 }

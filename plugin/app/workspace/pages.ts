@@ -18,6 +18,13 @@ export const PAGES = [
   { path: "machines", title: "Machines" },
 ] as const;
 export type WorkspaceTab = (typeof PAGES)[number]["path"];
+/**
+ * The strip at the top of every page of the plugin, in its order: Automations, the agents' page
+ * (`home`), then the Workspace page's four. Each is a route of its own; the strip shows the ones
+ * the setting `pages` shows.
+ */
+export const STRIP = [{ path: "automations", title: "Automations" }, { path: "home", title: "Agents" }, ...PAGES] as const;
+export type StripTab = (typeof STRIP)[number]["path"];
 /** The Workspace page itself: its route opens the first tab that is shown. */
 export const WORKSPACE = { path: "workspace", title: "Workspace" } as const;
 
@@ -51,6 +58,8 @@ export function addPageLink(link: PageLink): () => void {
   };
 }
 
+/** The mark a feature gave its page's row, as a hook; null where it gave none. The strip's tab of that page draws it too. */
+export const pageMarkOf = (path: string): (() => { label: string } | null) | null => added.find((link) => link.path === path)?.useMark ?? null;
 /** The rows of the sidebar's block: Workspace, then what the features added. */
 export const pageLinks = (): readonly PageLink[] => [WORKSPACE, ...added];
 /** The home's tiles: one per tab of the Workspace page (each has a count of its own), then what the features added. */

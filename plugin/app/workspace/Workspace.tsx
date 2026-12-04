@@ -1,6 +1,6 @@
-// The Workspace page's frame: its tab strip (Souls, Capabilities, Teams, Machines: the tabs this
-// release shows, in the Desktop's order, Souls and Capabilities with their count as the Desktop's
-// tabs have it) over the tab's own content. A tab is a route: a press navigates.
+// The frame of every page of the plugin: ONE tab strip (Automations, Agents, Souls, Capabilities,
+// Teams, Machines: the ones the setting `pages` shows, Souls and Capabilities with their count as
+// the Desktop's tabs have it) over the page's own content. A tab is a route: a press navigates.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useBbNavigate } from "@get-bb/plugin-sdk/app";
@@ -10,8 +10,15 @@ import { RosterNotice } from "../roster/unreadable";
 import { shown } from "../ui/text";
 import { Button, Loading, Mark, Notice, Page, Tabs } from "../ui";
 import type { TabItem } from "../ui";
-import { PAGES, usePagesShown } from "./pages";
-import type { WorkspaceTab } from "./pages";
+import { useTitle } from "../mode";
+import { pageMarkOf, STRIP, usePagesShown } from "./pages";
+import type { StripTab } from "./pages";
+
+/** The mark a feature gave its page (Automations: a run failed), on that page's tab. Drawn only while the page is shown. */
+function TabMark({ useMark }: { useMark: () => { label: string } | null }) {
+  const mark = useMark();
+  return mark === null ? null : <Mark label={mark.label} />;
+}
 
 const PANEL = "oats-workspace-panel";
 
@@ -29,17 +36,21 @@ onWindowReset(() => {
 /** The kernel's code for a team that has no id on the messaging provider yet (`oats teams`' problems). */
 export const TEAM_UNMAPPED = "team-unmapped";
 
-export function Frame({ tab, testId, found, children }: { tab: WorkspaceTab; /** the tab's own test id (`oats-souls-page`, …) */ testId: string; /** how many rows the tab shows now, where a search narrows it: its count then reads "N of M" */ found?: number; children: ReactNode }) {
+export function Frame({ tab, testId, found, gap = "gap-3", children }: { tab: StripTab; /** the page's own test id (`oats-souls-page`, …) */ testId: string; /** how many rows the tab shows now, where a search narrows it: its count then reads "N of M" */ found?: number; /** the space between the page's own blocks */ gap?: "gap-3" | "gap-4"; children: ReactNode }) {
   const navigate = useBbNavigate();
+  const title = useTitle();
   const pages = usePagesShown();
   // The counts are the tabs' own reads (one read per method for the whole window: the tab that is open shares it).
-  const souls = useRead("souls", { enabled: pages.has("souls") }).data?.souls.length;
-  const capabilities = useRead("capabilities", { enabled: pages.has("capabilities") }).data?.capabilities.length;
+  // Automations reads its two lists and nothing else: under it the strip has no count, and asks OATS nothing.
+  const counted = tab !== "automations";
+  const souls = useRead("souls", { enabled: counted && pages.has("souls") }).data?.souls.length;
+  const capabilities = useRead("capabilities", { enabled: counted && pages.has("capabilities") }).data?.capabilities.length;
   // The Teams tab is marked while the default team has no address: nothing can be spawned until it has one (the Desktop's dot on that tab).
-  const blocked = (useRead("teams", { enabled: pages.has("teams") }).data?.problems ?? []).some((problem) => problem.code === TEAM_UNMAPPED && problem.isDefault);
-  const counts: Partial<Record<WorkspaceTab, number | undefined>> = { souls, capabilities };
-  const tabs: TabItem<WorkspaceTab>[] = PAGES.filter((page) => pages.has(page.path)).map((page) => {
+  const blocked = (useRead("teams", { enabled: counted && pages.has("teams") }).data?.problems ?? []).some((problem) => problem.code === TEAM_UNMAPPED && problem.isDefault);
+  const counts: Partial<Record<StripTab, number | undefined>> = { souls, capabilities };
+  const tabs: TabItem<StripTab>[] = STRIP.filter((page) => pages.has(page.path)).map((page) => {
     const n = counts[page.path];
+    const useMark = pageMarkOf(page.path);
     const narrowed = page.path === tab && found !== undefined && n !== undefined && found !== n;
     return {
       id: page.path,
@@ -47,8 +58,13 @@ export function Frame({ tab, testId, found, children }: { tab: WorkspaceTab; /**
       ...(n === undefined || narrowed ? {} : { count: n }),
       ...(narrowed ? { mark: <span data-testid="oats-tab-found" className="font-normal text-muted-foreground">{`${found} of ${n}`}</span> } : {}),
       ...(page.path === "teams" && blocked ? { mark: <Mark label="Teams: the default team has no address yet" /> } : {}),
+      ...(useMark === null ? {} : { mark: <TabMark useMark={useMark} /> }),
     };
   });
+  // At a phone's width the strip scrolls sideways: the page opens with its own tab on screen.
+  useEffect(() => {
+    document.getElementById(`${PANEL}-tab-${tab}`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [tab, tabs.length]);
   useEffect(() => {
     if (!stripHeldFocus) return;
     stripHeldFocus = false;
@@ -59,7 +75,7 @@ export function Frame({ tab, testId, found, children }: { tab: WorkspaceTab; /**
       {/* One tab alone is no strip: the page is that tab. */}
       {tabs.length > 1 ? (
         <Tabs
-          label="Workspace"
+          label={title}
           tabs={tabs}
           value={tab}
           onChange={(id) => {
@@ -70,7 +86,7 @@ export function Frame({ tab, testId, found, children }: { tab: WorkspaceTab; /**
           panelId={PANEL}
         />
       ) : null}
-      <div id={PANEL} role={tabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={tabs.length > 1 ? `${PANEL}-tab-${tab}` : undefined} className="flex min-w-0 flex-col gap-3">
+      <div id={PANEL} role={tabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={tabs.length > 1 ? `${PANEL}-tab-${tab}` : undefined} className={`flex min-w-0 flex-col ${gap}`}>
         {children}
       </div>
     </Page>

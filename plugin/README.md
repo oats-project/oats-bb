@@ -3,7 +3,8 @@
 The OATS plugin for bb, in `plugin/` of the `oats-bb` repository.
 
 Your OATS agents in bb: who each one is (soul, instance, aweb alias, parent, children), which ones
-need you, and the workspace they come from (souls, capabilities, teams, machines). From bb you can
+need you, and the workspace they come from (souls, capabilities, teams, machines). It adds one
+entry to bb's navigation and leaves bb's own thread list as it is ([What the plugin adds to bb](#what-the-plugin-adds-to-bb)). From bb you can
 spawn, stop, start, restart and retire an agent. An agent spawned from bb AS A BB THREAD runs in
 **bb's full mode, with no sandbox** between the agent and the account bb runs as: the plugin asks
 for it on every spawn of a bb thread; on a deployment with no bb session provider an agent is
@@ -48,7 +49,9 @@ empty and Spawn shows the kernel's refusal (`E_BAD_ARGS: --backend must be tmux`
 | `deployment` | `""` | The deployment directory. Empty: the plugin walks up from each bb project's root on the machine to the first directory that holds `oats-local.yaml`. |
 | `oatsBin` | `""` | An absolute path to `oats`. Empty: `oats` on the PATH of the machine's login shell. |
 | `host` | `""` | The bb machine (its name or id) that holds the homes. Empty: the server's only machine. |
-| `pages` | `"home, souls, capabilities, teams, machines"` | The plugin's pages that are shown, by id (empty: the default), with commas or spaces between them: `home`, `automations`, `souls`, `capabilities`, `teams`, `machines`. The last four are the TABS of ONE page, **Workspace** (one row of the sidebar, as the Desktop has it): the page is there while one of its tabs is shown, and its strip holds the tabs that are. A page that is not shown has no link in the sidebar, no mark there, no link to it from the thread's row, and its path answers "This page is not shown in this release of the OATS plugin." with the way back. The default shows the home and the Workspace page's four tabs; Automations is built and tested, and left out until it is finished. The pattern book (`/plugins/oats/patterns`) is no page of this list: no link leads to it, and its path answers under every value, for the checks that draw it. Changing `pages` reads nothing again: the roster stays as it is. The home's own route answers under every value. |
+| `pages` | `"automations, home, souls, capabilities, teams, machines"` | The plugin's pages that are shown, by id (empty: the default, all six), with commas or spaces between them: `automations`, `home` (the agents), `souls`, `capabilities`, `teams`, `machines`. They are the tabs of ONE strip at the top of every page, in that order; the plugin's one entry in bb's navigation opens the first that is shown. A page that is not shown has no tab, no mark, no link to it from the thread's row, and its path answers "This page is not shown in this release of the OATS plugin." with the way back. The pattern book (`/plugins/oats/patterns`) is no page of this list: no link leads to it, and its path answers under every value, for the checks that draw it. Changing `pages` reads nothing again: the roster stays as it is. The home's own route answers under every value. |
+| `title` | `"OATS"` | The plugin's name in bb: its one entry in bb's navigation, the thread tab of an agent, and the name of its tab strip. One line, 40 characters at most; empty is the default. bb takes a navigation entry's name once, when its window loads, before it has read the settings: a window keeps the name it last read (in the browser's storage) and registers with it at its next load, so **a change shows in the navigation after the window is loaded once more**. Inside the plugin's pages it shows at once. |
+| `threadList` | `false` | Whether the plugin draws the sidebar's thread list itself ("The sidebar's thread list"). Off, the default: bb's own thread list stays as it is, and the agents are bb threads in it. Like `title`, it is read by a window for its NEXT load. |
 | `reports` | `""` | The command namespace of a capability that keeps **run reports**: what each run of a schedule or a trigger did, for whom, and how it ended. Automations then shows them on its rows ("Run reports", under Automations, has the contract). It must match `^[a-z][a-z0-9-]{0,40}$` and be no command of OATS itself; anything else is said on the Automations page as a settings problem and reaches no process. Empty: no reports are read, no process runs for them, and nothing of them is drawn. Changing it reads no roster again: the next read of the lists is made under the new value. |
 
 When something is missing, bb stays fully usable. Every place of the plugin shows one notice: what
@@ -94,9 +97,40 @@ An act's refusal has the same codes, and two of its own: `RETIRE_INCOMPLETE` (th
 cleanup is incomplete, the kernel kept the home and its lines say what is left) and
 `NO_THREAD_NAMED` (a spawn or a start went through and the kernel names no bb thread for the agent).
 
+## What the plugin adds to bb
+
+By default the plugin is quiet. It adds:
+
+- **One entry in bb's navigation**, named by the setting `title` ("OATS"), with a count when agents
+  need you. It opens the first page that is shown: Automations, unless the setting `pages` leaves it
+  out. Every page of the plugin has ONE tab strip at its top: **Automations**, **Agents** (the home),
+  **Souls**, **Capabilities**, **Teams**, **Machines**. A tab is a route of its own
+  (`/plugins/oats/automations`, `/plugins/oats/home`, `/plugins/oats/souls`, …); the entry's own
+  route is `/plugins/oats/oats`. The Automations tab carries a dot while a schedule's last run
+  failed. Under Automations the strip shows no counts: that page reads its two lists and nothing else.
+- **On an OATS agent's thread only**: the status line under the thread's header, the plugin's tab in
+  the side panel (the agent's panel), and the OATS entries of the thread's menu. On a thread that is
+  no agent's the plugin draws nothing, and while OATS cannot be read it says nothing on any thread
+  (its pages say so, with Retry).
+- The commands of the lifecycle and the board in bb's palette, as before.
+
+bb's own thread list stays: an agent is a bb thread in it, in the bb project of its home.
+
 ## The sidebar's thread list
 
-The plugin registers a thread list and leaves bb's choice of the list on automatic: it does not pin
+**Off by default** (the setting `threadList`). Turned on, the plugin registers a thread list: the
+workspace's name, the agents as a tree, New agent, the plugin's pages, then every other bb thread.
+bb takes the first installed thread list plugin for its sidebar, so registering one IS taking the
+sidebar: that is why it is a setting, and why its default is off. With it on, the plugin's tab is
+on every thread (the home, on a thread that is no agent's), and every thread's header and menu say
+when OATS cannot be read. The rest of this section, and every mention of "the sidebar" in this
+document, describes the plugin with the setting on.
+
+A window registers the list only if it last read the setting as on (it keeps that in the browser's
+storage: a slot is registered when the window loads, before bb has read the settings). So after
+`bb plugin config oats set threadList true` the list shows from the window's second load on.
+
+The plugin leaves bb's choice of the list on automatic: it does not pin
 itself, because a pin outlives the plugin (after a disable or a removal the sidebar would show "No
 thread list plugin is enabled" until someone resets it). On automatic, bb takes the first installed
 thread list plugin by plugin id, so another one whose id sorts before `oats` takes the sidebar. To
@@ -578,8 +612,9 @@ answer it, the Start dialog has no carry-on line), bb's reason (the event's `dat
 
 ## The home
 
-The OATS home (the Bot entry in bb's navigation, with a count when agents need you, the page
-`/plugins/oats/home`; on desktop the same view is the OATS tab of a thread that is no agent's) is
+The OATS home (the **Agents** tab of the plugin's pages, `/plugins/oats/home`; the plugin's entry in
+bb's navigation carries its count when agents need you; where the plugin draws the sidebar's thread
+list, the same view is the plugin's tab of a thread that is no agent's) is
 the OATS Desktop's Home: what needs you first, then what you have.
 
 | Part | What it shows |
@@ -1177,11 +1212,12 @@ spawn in flight (D-259); a failed spawn kept with Reopen (D-262); the draft kept
 
 ## The Workspace page
 
-ONE row of the sidebar's block, **Workspace**, as the Desktop has it, and one page with four tabs:
-**Souls**, **Capabilities**, **Teams**, **Machines** (the Desktop's order; Souls and Capabilities
-with their count in the tab). A tab is a route of its own (`/plugins/oats/souls`, …: a link to a
-tab, or to a soul, holds); `/plugins/oats/workspace` opens the first tab that is shown. The setting
-`pages` names the tabs that are shown (all four by default); the page is there while one is. It
+Four tabs of the plugin's strip: **Souls**, **Capabilities**, **Teams**, **Machines** (the
+Desktop's order, after Automations and Agents; Souls and Capabilities with their count in the
+tab). Where the plugin draws the sidebar's thread list they are ONE row of its block,
+**Workspace**, as the Desktop has it. A tab is a route of its own (`/plugins/oats/souls`, …: a link to a
+tab, or to a soul, holds); `/plugins/oats/workspace` opens the first of the four that is shown. The setting
+`pages` names the tabs that are shown (all by default); the Workspace route is there while one of the four is. It
 was four pages, hidden by default until their text and layout met the standard: they were audited
 row by row against it and against the Desktop, and built by the ruling on that audit (25 Nov 2026).
 
@@ -1238,7 +1274,7 @@ part, no "by", no groups), never a guess.
 
 ## Automations
 
-**Automations** (in the sidebar's block, under Workspace; `/plugins/oats/automations`) shows OATS's
+**Automations** (the first tab of the plugin's pages, and what its entry in bb's navigation opens; `/plugins/oats/automations`) shows OATS's
 own schedules and triggers: the ones this deployment holds and the ones the workspace's members
 share through Git. They are the kernel's (`oats schedule …`, `oats trigger …`): the plugin is a
 front for them and never uses bb's own automations. The page is the OATS Desktop's Automations
@@ -1856,8 +1892,8 @@ Backend tests: `experimental_createHostEntryHarness` (`experimental_call`,
 `createFakePluginHost`'s `experimental_callHostRpc`, `experimental_hostRpcCalls`,
 `experimental_emitHostSignal`, `experimental_watchRpc`.
 
-App, slots: `experimental_threadList`, `experimental_threadHeaderRow`, `experimental_tab` (a fixed
-thread tab), `experimental_threadAction`, `experimental_appOverlay` (draws the dialogs of Stop,
+App, slots: `experimental_threadList` (only with the setting `threadList` on), `experimental_threadHeaderRow`, `experimental_tab` (a fixed
+thread tab, with `useVisible`: on an agent's thread only, by default), `experimental_threadAction`, `experimental_appOverlay` (draws the dialogs of Stop,
 Start, Restart and Retire, which a thread action has no place
 to draw), and on `navPanel`:
 `experimental_useBadge`, `experimental_hideFromNavigation`.

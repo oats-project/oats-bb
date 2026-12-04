@@ -18,10 +18,10 @@ async function page(id: string, over: Partial<Handlers> = {}) {
   return renderSlot<{ subPath: string }, Contract>(panel, { subPath: "" }, { rpc: handlers(over), sidebarThreads: sidebarThreads() });
 }
 
-test("the plugin registers the home and the Workspace page's four tabs first, in that order", async () => {
+test("the plugin registers its one entry, then the home and the Workspace page's four tabs, in that order", async () => {
   const app = await loadApp();
   // Another feature's page comes after these (its own test holds it).
-  expect(app.navPanels.map((panel) => panel.path).slice(0, 5)).toEqual(["home", "souls", "capabilities", "teams", "machines"]);
+  expect(app.navPanels.map((panel) => panel.path).slice(0, 6)).toEqual(["oats", "home", "souls", "capabilities", "teams", "machines"]);
 });
 
 // ---- ONE Workspace page, its tabs routes of their own (the ruling on the pages' audit, R1, R5) ----
@@ -66,9 +66,9 @@ test("a tab's page draws the strip over it: the four tabs in the Desktop's order
   await slot.findAllByTestId("oats-team-row");
   // (Each count is the number of rows its own read answers: the handlers' souls and capabilities; Teams and Machines have none, as on the Desktop.)
   const souls = SOULS.length;
-  await waitFor(() => expect(tabsOf(slot)).toEqual([[`Souls${souls}`, "false"], [expect.stringMatching(/^Capabilities\d+$/), "false"], ["Teams", "true"], ["Machines", "false"]]));
+  await waitFor(() => expect(tabsOf(slot)).toEqual([["Automations", "false"], ["Agents", "false"], [`Souls${souls}`, "false"], [expect.stringMatching(/^Capabilities\d+$/), "false"], ["Teams", "true"], ["Machines", "false"]]));
   expect(souls).toBeGreaterThan(0);
-  expect(slot.getByRole("tablist").getAttribute("aria-label")).toBe("Workspace");
+  expect(slot.getByRole("tablist").getAttribute("aria-label")).toBe("OATS");
   expect(slot.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(slot.getByTestId("oats-tab-teams").id);
   fireEvent.click(slot.getByTestId("oats-tab-machines"));
   expect(slot.inspection.navigateCalls).toEqual([{ method: "toPluginPanel", path: "machines" }]);
@@ -83,7 +83,7 @@ test("the Workspace route opens the first tab that is shown; only the tabs that 
   all.unmount();
   const two = open("home, teams, machines");
   await two.findByTestId("oats-teams-page");
-  expect(tabsOf(two).map(([label]) => label)).toEqual(["Teams", "Machines"]);
+  expect(tabsOf(two).map(([label]) => label)).toEqual(["Agents", "Teams", "Machines"]);
   two.unmount();
   const one = open("machines");
   await one.findByTestId("oats-machines-page");
@@ -353,8 +353,8 @@ test("Machines: ONE list: this computer first, by its name, with its agents; the
   // No heading, no sentence, nothing of the registry's bookkeeping.
   expect(slot.getByTestId("oats-machines-page").querySelectorAll("h2")).toHaveLength(0);
   expect(slot.getByTestId("oats-machines-page").textContent).not.toMatch(/Servers OATS knows|saved instance routes|elsewhere|in bb/);
-  // (The souls and the capabilities for their tabs' counts, the teams for the Teams tab's mark; no check of a machine.)
-  expect(slot.inspection.rpcCalls.map((call) => call.method).sort()).toEqual(["capabilities", "machines", "snapshot", "souls", "teams"]);
+  // (The souls and the capabilities for their tabs' counts, the teams for the Teams tab's mark, the automations for the Automations tab's; no check of a machine.)
+  expect(slot.inspection.rpcCalls.map((call) => call.method).sort()).toEqual(["automations", "capabilities", "machines", "snapshot", "souls", "teams"]);
 });
 
 test("with this computer alone the list is its one row and nothing more; with no machine at all: two words", async () => {

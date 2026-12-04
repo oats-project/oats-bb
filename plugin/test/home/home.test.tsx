@@ -35,7 +35,7 @@ async function homePage(options: RenderSlotOptions<Contract> = {}) {
   const app = await loadApp();
   const panel = app.navPanels.find((candidate) => candidate.id === "home")!;
   expect(panel.path).toBe("home");
-  expect(panel.experimental_hideFromNavigation).toBeUndefined(); // shown in bb's navigation
+  expect(panel.experimental_hideFromNavigation).toBe(true); // shown in bb's navigation
   return renderSlot<{ subPath: string }, Contract>(panel, { subPath: "" }, { rpc: handlers(), sidebarThreads: sidebarThreads(), sdk: NO_INTERACTIONS, ...options });
 }
 
@@ -918,13 +918,13 @@ test("behind the card New agent is off, and the card on the same screen says why
   expect(list.getByTestId("oats-home-agents")).toBeTruthy();
 });
 
-test("the release's default: the home has a tile for each tab of the Workspace page, in its order, and none for Automations", async () => {
+test("the release's default: the home has a tile for each tab of the Workspace page, in its order, and one for Automations after them", async () => {
   const { showEveryPageWhenUnset } = await import("../../app/workspace/pages");
   showEveryPageWhenUnset(false); // as in the built app: an unset `pages` is the default's
   try {
     const slot = await homePage();
     await slot.findByTestId("oats-home-needs");
-    await waitFor(() => expect(Array.from(slot.getByTestId("oats-home-tiles").querySelectorAll("button")).map((tile) => tile.dataset.testid)).toEqual(["oats-tile-souls", "oats-tile-capabilities", "oats-tile-teams", "oats-tile-machines"]));
+    await waitFor(() => expect(Array.from(slot.getByTestId("oats-home-tiles").querySelectorAll("button")).map((tile) => tile.dataset.testid)).toEqual(["oats-tile-souls", "oats-tile-capabilities", "oats-tile-teams", "oats-tile-machines", "oats-tile-automations"]));
     slot.unmount();
   } finally {
     showEveryPageWhenUnset(true);

@@ -439,7 +439,7 @@ export default [
   },
   {
     stage: "pages-default",
-    name: "the release's default pages (the home, and the Workspace page's four tabs): New agent is in the sidebar and on the home, and each opens the form, its first field the soul",
+    name: "a deployment that leaves Automations out (the home, and the Workspace page's four tabs): New agent is in the sidebar and on the home, and each opens the form, its first field the soul",
     run: async ({ page, at, viewport, check }) => {
       await page.goto("/");
       check(await showSidebar(page, viewport), `${at} the thread list is the OATS sidebar`);

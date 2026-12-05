@@ -13,6 +13,9 @@
   - The plugin's tab in a thread's side panel is on an agent's thread only. While OATS cannot be read, a thread's header and menu say nothing of it; the plugin's pages say it.
   - With `threadList` on, the sidebar, the tab on every thread and the notices on every thread are as they were in 0.8.0.
 
+- **The dock: write to one expert from every page.** The setting `expert` names a soul; the plugin's pages then have one row at the bottom ("Ask <name>", Send, Open). It writes to the newest agent of that soul, or starts one with the text as its task. `expertName` names it. Off by default.
+- **Sample data for the Agents page.** The setting `sample` draws a built-in sample (14 agents, 24 automations, 30 runs) under the line "Sample data", to judge how a fuller page reads. Nothing on it acts.
+- **The Agents page is shorter.** Needs you is hairline rows with **Answer** opening the answer in place. Automations shows what failed, needs you or runs, then up to 6 in all, then "Show all N". Recent runs and Idle are folded to their heading. An automation that is off and could not run here says why ("Off · this machine does not trust it yet").
 - **Agents: one page of the agents and the automations.** Where bb's own thread list stays (the default), the plugin's first page is Agents, and there is no Automations tab.
   - It starts with one line: "3 agents work · 1 needs you · 2 problems".
   - Then, in this order: **Needs you** (answered in place), **Working**, **Problems**, **Automations**, **Recent runs**, **Idle**. A long list shows its first rows and "Show all N".

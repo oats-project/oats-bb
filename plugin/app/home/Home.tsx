@@ -29,7 +29,7 @@ import { LastObservation, RosterNotice, useLineShowsNotice } from "../roster/unr
 import { attempt, errorMessage, onWindowReset, useRead } from "../store";
 import { TMUX } from "../ui";
 import { RowFacts } from "../ui/row-facts";
-import { Button, Card, Code, CopyButton, Disclosure, Empty, Fact, Facts, INPUT, Loading, Mark, Notice, Page, Section, State, StatusLine, TARGET, plainClick } from "../ui";
+import { Button, Card, Code, CopyButton, Disclosure, Dot, Empty, Fact, Facts, INPUT, Loading, Mark, Notice, Page, Section, State, StatusLine, TARGET, plainClick } from "../ui";
 import { refusalLines, shown } from "../ui/text";
 import { agentName, waitingLabel } from "../ui/words";
 import { Frame } from "../workspace/Workspace";
@@ -37,6 +37,7 @@ import { hasNewAgent, newAgentHeld, openNewAgent, pageTiles, usePagesShown } fro
 import type { PageLink } from "../workspace/pages";
 import { forgetAgent, forgetAgents, getAgentTab, openAgentPage, rememberAgent, rememberedAgent } from "./agent-tab";
 import { board, mayAnswer, refusal } from "./board";
+import { useSampleMode } from "../agents/sample-mode";
 import { useCli } from "./cli";
 import type { Cli } from "./cli";
 import type { Board, Entry } from "./board";
@@ -88,7 +89,16 @@ export function useOpen(oats: Ready): (entry: Entry) => { href?: string; /** whe
 /** An agent's name as words, opening it: a link to its thread, or a button to its page. */
 export function AgentName({ entry, oats, testId }: { entry: Entry; oats: Ready; testId: string }) {
   const open = useOpen(oats)(entry);
+  const sample = useSampleMode();
   const name = agentName(entry.agent.instance);
+  // On the sample page a name leads nowhere: it is text.
+  if (sample) {
+    return (
+      <span data-testid={testId} className={`${TARGET} inline-flex min-w-0 items-center break-words text-left font-semibold text-foreground`}>
+        {name}
+      </span>
+    );
+  }
   // The name in its weight is the link, as a row's name is in bb's own lists: no underline at rest; it shows on
   // hover and on keyboard focus (the focus ring is bb's own; the link keeps its role and its accessible name).
   const look = `${TARGET} inline-flex min-w-0 items-center break-words text-left font-semibold text-foreground underline-offset-2 hover:underline focus-visible:underline`;
@@ -191,7 +201,11 @@ function Reply({ name, text, onText, busy, sending, held, said, onSend }: { name
  * that feature's notice, with its Stop and Start (the lifecycle's own dialogs), and the way to its
  * thread. No choice and no reply: a message is what put it outside OATS.
  */
-export function OutsideCard({ entry, oats, held }: { entry: Entry; oats: Ready; held: boolean }) {
+/** A row of a hairline list, as the Agents page's other rows: a rule over it, the state's dot, then what the row says. */
+const HAIRLINE_ROW = "flex min-w-0 items-start gap-3 border-t border-border py-2 first:border-t-0";
+const HAIRLINE_DOT = "mt-[18px] inline-flex shrink-0 md:mt-3";
+
+export function OutsideCard({ entry, oats, held, row = false }: { entry: Entry; oats: Ready; held: boolean; /** drawn as a hairline row (the Agents page), not a card */ row?: boolean }) {
   // (Asked of the roster this card is drawn from, never by a read of its own: a card that mounts must not read OATS again.)
   useActed();
   const reading = readingNow(oats, entry.agent.instance);
@@ -199,9 +213,8 @@ export function OutsideCard({ entry, oats, held }: { entry: Entry; oats: Ready; 
   const name = agentName(entry.agent.instance);
   const said = outsideOf(oats).of(entry.agent);
   const paged = open.leads === "page"; // (the button says where it leads: an archived thread is a thread)
-  return (
-    <li data-testid="oats-needs-card" data-instance={entry.agent.instance} data-offer="outside">
-      <Card testId="oats-needs-card-body">
+  const inside = (
+    <>
         <div className="flex min-w-0 items-start justify-between gap-2">
           <div className="flex min-w-0 flex-col gap-0.5">
             <AgentName entry={entry} oats={oats} testId="oats-needs-name" />
@@ -220,12 +233,28 @@ export function OutsideCard({ entry, oats, held }: { entry: Entry; oats: Ready; 
           </p>
         )}
         <OutsideWarning said={said} instance={entry.agent.instance} held={held || reading} />
-      </Card>
+    </>
+  );
+  if (row) {
+    return (
+      <li data-testid="oats-needs-card" data-row="" data-instance={entry.agent.instance} data-offer="outside" className={HAIRLINE_ROW}>
+        <span className={HAIRLINE_DOT}>
+          <Dot state={entry.status.state} />
+        </span>
+        <div data-testid="oats-needs-card-body" className="flex min-w-0 flex-1 flex-col gap-2">
+          {inside}
+        </div>
+      </li>
+    );
+  }
+  return (
+    <li data-testid="oats-needs-card" data-instance={entry.agent.instance} data-offer="outside">
+      <Card testId="oats-needs-card-body">{inside}</Card>
     </li>
   );
 }
 
-export function NeedsYouCard({ entry, oats, held, who = null }: { entry: Entry; oats: Ready; held: boolean; /** the person the agent works for, where a run report names one: said under its name ("For Joan") */ who?: string | null }) {
+export function NeedsYouCard({ entry, oats, held, who = null, row = false, soul = null }: { entry: Entry; oats: Ready; held: boolean; /** the person the agent works for, where a run report names one: said under its name ("For Joan") */ who?: string | null; /** drawn as a hairline row (the Agents page), not a card: the question under the name, and "Answer" opens the choices or the reply in place */ row?: boolean; /** the row's word for the agent's soul (a label in words) */ soul?: string | null }) {
   // (Asked of the roster this card is drawn from, never by a read of its own: a card that mounts must not read OATS again.)
   useActed();
   const reading = readingNow(oats, entry.agent.instance);
@@ -243,6 +272,8 @@ export function NeedsYouCard({ entry, oats, held, who = null }: { entry: Entry; 
   /** The choice pressed, once bb took it: said on the card until the agent goes on, or asks again. */
   const [answered, setAnswered] = useState<{ interactionId: string; label: string; under: string } | null>(null);
   const [text, setText] = useState("");
+  /** The row's answer is open in place (a card's always is). */
+  const [opened, setOpened] = useState(false);
   const pending = thread?.hasPendingInteraction === true;
   const threadId = thread?.id;
   const updatedAt = thread?.updatedAt;
@@ -377,46 +408,8 @@ export function NeedsYouCard({ entry, oats, held, who = null }: { entry: Entry; 
   );
   // Why nothing was sent, in one line on the card: the first line of what the press was answered (the rest, if any, under Details).
   const why = failure === null ? [] : refusalLines(failure.message);
-  return (
-    <li data-testid="oats-needs-card" data-instance={entry.agent.instance} data-offer={offer === "stopped" || offer === "unreachable" || answered === null ? offer : "answered"}>
-      <Card testId="oats-needs-card-body">
-        <div className="flex min-w-0 items-start justify-between gap-2">
-          {/* ONE line (the reader's P5: the card was five lines, name / soul / "! 5 d" / question / field): the name, then its
-              soul, the reason where there is one and where it is for an agent on tmux, then the mark and how long it waits.
-              A wait that says more than its age (a kind of request in words; a state that is not "needs you") keeps its
-              own line, under this one. Where that line does not fit, THE FIT (`factsFit`, below) says where the facts stand:
-              under the name, whole; and where even what they never give up does not fit there with the mark, the reason
-              wins and the mark with its age takes the next line. */}
-          <div ref={line} data-fit={fit} className={`flex min-w-0 flex-1 items-center gap-x-2 gap-y-0.5 ${fit === "beside" ? "" : "flex-wrap"}`}>
-            <AgentName entry={entry} oats={oats} testId="oats-needs-name" />
-            <div data-testid="oats-needs-facts" className={`flex min-w-0 items-center gap-x-2 gap-y-0.5 ${fit === "beside" ? "flex-1" : "basis-full"} ${fit === "split" ? "flex-wrap" : ""}`}>
-              <AgentFacts entry={entry} oats={oats} testId="oats-needs-where" card fit={fit} />
-              {waitInline ? (
-                <span data-wait="" className="shrink-0">
-                  {wait}
-                </span>
-              ) : null}
-            </div>
-          </div>
-          {/* One word; its accessible name says where it leads: the agent's thread, or, for an agent with none, its own page.
-              Where the request can only be answered in its thread the word is "Answer": the same press, the same place. */}
-          <Button data-testid="oats-needs-open" aria-label={`${offer === "in-thread" && answered === null ? ANSWER_IN_THREAD : open.leads === "page" ? OPEN_PAGE : OPEN_THREAD}: ${name}`} onClick={(event) => open.onClick(event)}>
-            {offer === "in-thread" && answered === null ? ANSWER : OPEN}
-          </Button>
-        </div>
-        {who === null ? null : (
-          <p data-testid="oats-needs-for" className="m-0 text-xs text-muted-foreground">
-            {`For ${shown(who)}`}
-          </p>
-        )}
-        {waitInline ? null : wait}
-        {drawsBoard ? null : asks}
-        {detail === null ? null : (
-          <p data-testid="oats-needs-detail" dir="auto" className="m-0 break-words text-xs text-muted-foreground">
-            {shown(detail)}
-          </p>
-        )}
-        {arm === "unreachable" ? (
+  // What the card draws under its line, by its arm; and why nothing was sent, where a press was refused.
+  const arms = arm === "unreachable" ? (
           // Nobody can tell where an answer or a message would go: none is offered, and no Start (the lifecycle has none for it).
           <p data-testid="oats-needs-unreachable" className="m-0 text-xs text-muted-foreground">
             {entry.status.state === "unreachable" ? UNREACHABLE_WAITS : `${UNREACHABLE} ${UNREACHABLE_WAITS}`}
@@ -477,12 +470,107 @@ export function NeedsYouCard({ entry, oats, held, who = null }: { entry: Entry; 
           <p data-testid="oats-needs-elsewhere" className="m-0 text-xs text-muted-foreground">
             {TMUX_ANSWER}
           </p>
-        ) : null /* no thread to write in: the card's second line says what became of it, and Open leads to its page, or to the archived thread */}
-        {failure === null ? null : (
-          <Notice title={failure.kind === "send" ? NOT_SENT : NOT_ANSWERED} tone="error" details={why.length > 1 ? why.slice(1).join("\n") : null}>
-            {why.length === 0 ? null : <p data-testid="oats-needs-why" className="m-0">{why[0]}</p>}
-          </Notice>
+        ) : null /* no thread to write in: the card's second line says what became of it, and Open leads to its page, or to the archived thread */;
+  const failed =
+    failure === null ? null : (
+      <Notice title={failure.kind === "send" ? NOT_SENT : NOT_ANSWERED} tone="error" details={why.length > 1 ? why.slice(1).join("\n") : null}>
+        {why.length === 0 ? null : <p data-testid="oats-needs-why" className="m-0">{why[0]}</p>}
+      </Notice>
+    );
+  if (row) {
+    // A hairline row, as the Agents page's other rows: the dot, the name with whom it works for, its soul and how long
+    // it waits; the question under it. What answers it (the choices, the reply, the board's question) opens IN PLACE on
+    // "Answer"; an arm that is no answer (not running, in its thread, answered) is said at once, and its button leads on.
+    const inPlace = arm === "reply" || arm === "choices";
+    const facts = [soul, entry.status.since].filter((fact): fact is string => typeof fact === "string" && fact !== "");
+    return (
+      <li data-testid="oats-needs-card" data-row="" data-instance={entry.agent.instance} data-offer={offer === "stopped" || offer === "unreachable" || answered === null ? offer : "answered"} className={HAIRLINE_ROW}>
+        <span className={HAIRLINE_DOT}>
+          <Dot state={entry.status.state} />
+        </span>
+        <div data-testid="oats-needs-card-body" className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            <AgentName entry={entry} oats={oats} testId="oats-needs-name" />
+            {who === null ? null : (
+              <span data-testid="oats-needs-for" className="text-xs text-muted-foreground">
+                {`for ${shown(who)}`}
+              </span>
+            )}
+            {facts.length === 0 ? null : (
+              <span data-testid="oats-needs-facts" className="text-xs text-muted-foreground">
+                {facts.map((fact) => shown(fact)).join(" · ")}
+              </span>
+            )}
+          </div>
+          {reading && offer !== "stopped" ? (
+            <ReadingLine />
+          ) : (waitSays ?? "") === "" ? null : (
+            <p data-testid="oats-needs-wait" className="m-0 -mt-1 break-words text-xs text-muted-foreground">
+              {shown(waitSays)}
+            </p>
+          )}
+          {drawsBoard && opened ? null : asks === null ? null : <div className="-mt-1">{asks}</div>}
+          {detail === null ? null : (
+            <p data-testid="oats-needs-detail" dir="auto" className="m-0 break-words text-xs text-muted-foreground">
+              {shown(detail)}
+            </p>
+          )}
+          {inPlace && !opened ? null : arms}
+          {failed}
+        </div>
+        {inPlace ? (
+          <Button data-testid="oats-needs-answer" aria-expanded={opened} aria-label={`${ANSWER}: ${name}`} onClick={() => setOpened(!opened)}>
+            {ANSWER}
+          </Button>
+        ) : (
+          <Button data-testid="oats-needs-open" aria-label={`${offer === "in-thread" && answered === null ? ANSWER_IN_THREAD : open.leads === "page" ? OPEN_PAGE : OPEN_THREAD}: ${name}`} onClick={(event) => open.onClick(event)}>
+            {offer === "in-thread" && answered === null ? ANSWER : OPEN}
+          </Button>
         )}
+      </li>
+    );
+  }
+  return (
+    <li data-testid="oats-needs-card" data-instance={entry.agent.instance} data-offer={offer === "stopped" || offer === "unreachable" || answered === null ? offer : "answered"}>
+      <Card testId="oats-needs-card-body">
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          {/* ONE line (the reader's P5: the card was five lines, name / soul / "! 5 d" / question / field): the name, then its
+              soul, the reason where there is one and where it is for an agent on tmux, then the mark and how long it waits.
+              A wait that says more than its age (a kind of request in words; a state that is not "needs you") keeps its
+              own line, under this one. Where that line does not fit, THE FIT (`factsFit`, below) says where the facts stand:
+              under the name, whole; and where even what they never give up does not fit there with the mark, the reason
+              wins and the mark with its age takes the next line. */}
+          <div ref={line} data-fit={fit} className={`flex min-w-0 flex-1 items-center gap-x-2 gap-y-0.5 ${fit === "beside" ? "" : "flex-wrap"}`}>
+            <AgentName entry={entry} oats={oats} testId="oats-needs-name" />
+            <div data-testid="oats-needs-facts" className={`flex min-w-0 items-center gap-x-2 gap-y-0.5 ${fit === "beside" ? "flex-1" : "basis-full"} ${fit === "split" ? "flex-wrap" : ""}`}>
+              <AgentFacts entry={entry} oats={oats} testId="oats-needs-where" card fit={fit} />
+              {waitInline ? (
+                <span data-wait="" className="shrink-0">
+                  {wait}
+                </span>
+              ) : null}
+            </div>
+          </div>
+          {/* One word; its accessible name says where it leads: the agent's thread, or, for an agent with none, its own page.
+              Where the request can only be answered in its thread the word is "Answer": the same press, the same place. */}
+          <Button data-testid="oats-needs-open" aria-label={`${offer === "in-thread" && answered === null ? ANSWER_IN_THREAD : open.leads === "page" ? OPEN_PAGE : OPEN_THREAD}: ${name}`} onClick={(event) => open.onClick(event)}>
+            {offer === "in-thread" && answered === null ? ANSWER : OPEN}
+          </Button>
+        </div>
+        {who === null ? null : (
+          <p data-testid="oats-needs-for" className="m-0 text-xs text-muted-foreground">
+            {`For ${shown(who)}`}
+          </p>
+        )}
+        {waitInline ? null : wait}
+        {drawsBoard ? null : asks}
+        {detail === null ? null : (
+          <p data-testid="oats-needs-detail" dir="auto" className="m-0 break-words text-xs text-muted-foreground">
+            {shown(detail)}
+          </p>
+        )}
+        {arms}
+        {failed}
       </Card>
     </li>
   );

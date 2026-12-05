@@ -10,7 +10,8 @@ import { RosterNotice } from "../roster/unreadable";
 import { shown } from "../ui/text";
 import { Button, Loading, Mark, Notice, Page, Tabs } from "../ui";
 import type { TabItem } from "../ui";
-import { useTitle } from "../mode";
+import { Dock } from "../dock/Dock";
+import { useExpert, useTitle } from "../mode";
 import { pageMarkOf, stripNow, tabShown, usePagesShown } from "./pages";
 import type { StripTab } from "./pages";
 
@@ -36,13 +37,14 @@ onWindowReset(() => {
 /** The kernel's code for a team that has no id on the messaging provider yet (`oats teams`' problems). */
 export const TEAM_UNMAPPED = "team-unmapped";
 
-export function Frame({ tab, testId, found, gap = "gap-3", children }: { tab: StripTab; /** the page's own test id (`oats-souls-page`, …) */ testId: string; /** how many rows the tab shows now, where a search narrows it: its count then reads "N of M" */ found?: number; /** the space between the page's own blocks */ gap?: "gap-3" | "gap-4"; children: ReactNode }) {
+export function Frame({ tab, testId, found, gap = "gap-3", quiet = false, children }: { tab: StripTab; /** the page's own test id (`oats-souls-page`, …) */ testId: string; /** how many rows the tab shows now, where a search narrows it: its count then reads "N of M" */ found?: number; /** the space between the page's own blocks */ gap?: "gap-3" | "gap-4"; /** true: the strip makes no read of its own (the Agents page's sample: nothing is read from the machine) */ quiet?: boolean; children: ReactNode }) {
   const navigate = useBbNavigate();
   const title = useTitle();
+  const expert = useExpert();
   const pages = usePagesShown();
   // The counts are the tabs' own reads (one read per method for the whole window: the tab that is open shares it).
   // Automations reads its two lists and nothing else: under it the strip has no count, and asks OATS nothing.
-  const counted = tab !== "automations";
+  const counted = tab !== "automations" && !quiet;
   const souls = useRead("souls", { enabled: counted && pages.has("souls") }).data?.souls.length;
   const capabilities = useRead("capabilities", { enabled: counted && pages.has("capabilities") }).data?.capabilities.length;
   // The Teams tab is marked while the default team has no address: nothing can be spawned until it has one (the Desktop's dot on that tab).
@@ -71,7 +73,7 @@ export function Frame({ tab, testId, found, gap = "gap-3", children }: { tab: St
     document.getElementById(`${PANEL}-tab-${tab}`)?.focus();
   }, [tab]);
   return (
-    <Page testId={testId}>
+    <Page testId={testId} dock={expert === null ? null : <Dock expert={expert} />}>
       {/* One tab alone is no strip: the page is that tab. */}
       {tabs.length > 1 ? (
         <Tabs

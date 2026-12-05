@@ -53,6 +53,9 @@ empty and Spawn shows the kernel's refusal (`E_BAD_ARGS: --backend must be tmux`
 | `title` | `"OATS"` | The plugin's name in bb: its one entry in bb's navigation, the thread tab of an agent, and the name of its tab strip. One line, 40 characters at most; empty is the default. bb takes a navigation entry's name once, when its window loads, before it has read the settings: a window keeps the name it last read (in the browser's storage) and registers with it at its next load, so **a change shows in the navigation after the window is loaded once more**. Inside the plugin's pages it shows at once. |
 | `threadList` | `false` | Whether the plugin draws the sidebar's thread list itself ("The sidebar's thread list"). Off, the default: bb's own thread list stays as it is, and the agents are bb threads in it. Like `title`, it is read by a window for its NEXT load. |
 | `reports` | `""` | The command namespace of a capability that keeps **run reports**: what each run of a schedule or a trigger did, for whom, and how it ended. Automations then shows them on its rows ("Run reports", under Automations, has the contract). It must match `^[a-z][a-z0-9-]{0,40}$` and be no command of OATS itself; anything else is said on the Automations page as a settings problem and reaches no process. Empty: no reports are read, no process runs for them, and nothing of them is drawn. Changing it reads no roster again: the next read of the lists is made under the new value. |
+| `expert` | `""` | A soul of the workspace, by its name. The plugin's pages then have a **dock** at the bottom: what a person writes there goes to the newest agent of that soul that can be written to, or starts one with the text as its task ("The dock"). Empty: no dock. Only where `threadList` is off. |
+| `expertName` | `""` | The name the dock gives the expert. Empty: the soul's name in words. |
+| `sample` | `false` | On: the Agents page shows built-in sample data (14 agents, 24 automations, 30 runs) under the line "Sample data", to judge how the page reads. Nothing on it acts and it reads nothing from the machine. |
 
 When something is missing, bb stays fully usable. Every place of the plugin shows one notice: what
 is missing in a person's words (its title), Retry, and Open settings where a setting mends it;
@@ -620,12 +623,12 @@ with `threadList` on, both are as "The home" and "Automations" describe them.
 | Part | What it shows |
 | --- | --- |
 | the first line | "3 agents work · 1 needs you · 2 problems". A part that counts nothing is left out; with nothing at all, "Nothing is running". **New agent** is beside it |
-| **Needs you** N | first on the page. Each agent that waits for you: its name, who it works for ("For Jonathan", where a run report says so), how long it has waited, the question, and the answer's box right there (the home's card) |
+| **Needs you** N | first on the page, as hairline rows like the rest. Each agent that waits for you: a dot, its name, who it works for ("for Jonathan", where a run report says so), its soul in words, how long it has waited, and the question under it. **Answer** opens the answer in place (the choices, the reply box, the board's question); where it can only be answered in its thread, the button leads there. The first 6, then "Show all N" |
 | **Working** N | one row an agent: name, soul, who it works for, what it does now, for how long. The first 6, then "Show all N" |
 | **Problems** N | each problem is ONE sentence and ONE act, and the things that were chips, notices and words on rows are here and nowhere else: "Nothing scheduled runs: the scheduler is off on this machine" (Turn on), "Release check does not run: this machine does not trust it yet" (Open), "Hourly check did not start" (Run again), "Nightly digest failed" (Run again), "Brief writer trial was lost while it waited for an answer" with the question under it (Start…) |
-| **Automations** N | ONE list of the schedules and the triggers, what is not right first: failed, needs you, running, on, another machine's, off. A row: a dot, the name in words with its description under it, when it runs in words ("Weekdays 09:00", "On pull request opened"; never the cron), for whom its last reported run was, the last run ("Today 09:02 · Done"), and one menu: Open, Run now, Turn on or Turn off. The first 12, then "Show all N"; a search box from 12 rows |
-| **Recent runs** | the run reports, newest first, where the setting `reports` names a capability: what ran, for whom, what it said in one line, when, how it ended. The first 8, then "Show all N" |
-| **Idle** N | the agents that do nothing now; the first 4, then "Show all N" |
+| **Automations** N | ONE list of the schedules and the triggers, what is not right first: failed, needs you, running, on, another machine's, off. A row: a dot, the name in words with its description under it, when it runs in words ("Weekdays 09:00", "On pull request opened"; never the cron), for whom its last reported run was, the last run ("Today 09:02 · Done"), and one menu: Open, Run now, Turn on or Turn off. Before "Show all N" it shows every one that failed, needs you or runs, and the next ones up to 6 in all; a search box comes with the whole list, from 12 rows. An automation that is off and could not run here anyway says why on its second line ("Off · this machine does not trust it yet") |
+| **Recent runs** N | folded to its heading until it is pressed (the choice is kept for the window). The run reports, newest first, where the setting `reports` names a capability: what ran, for whom, what it said in one line, when, how it ended. The first 8, then "Show all N" |
+| **Idle** N | folded to its heading until it is pressed. The agents that do nothing now; the first 4, then "Show all N" |
 
 Rules the page keeps: a name is words, never an id ("Weekly churn brief" for
 `octolens-oats/weekly-churn-brief`; the id is the name's tooltip); a machine is named only in a
@@ -647,6 +650,29 @@ alone (and reads no automation); without `home` it shows the automations, the pr
 alone; with neither, the entry opens the first tab that is shown. The rules are
 `app/agents/model.ts` (pure, tested in `test/agents/model.test.ts`); the page is
 `app/agents/Page.tsx`.
+
+### Sample data
+
+With the setting `sample` on, the page draws a built-in sample in the deployment's place: about 14
+agents in every state, 24 automations for several people and 30 runs, under one line, "Sample
+data". It is drawn by the page's own rules from the shapes the page reads (`app/agents/sample.ts`),
+so it shows how a fuller workspace reads. Every button is off and no machine is read.
+
+## The dock
+
+With the setting `expert` naming a soul, every page of the plugin's strip has one row at its
+bottom, under what scrolls: a field ("Ask <name>"), **Send**, the expert's state as a dot and
+**Open** for its thread. What is written goes to the newest agent of that soul that may be written
+to, through the same guarded send as a reply on the page ("Sent"). With no such agent, Send starts
+one with the text as its task, with the soul's own defaults ("Started <name>"). Where the expert
+waits for the person, its question is one line over the field. A send that fails says "Not sent",
+keeps the text, and gives the reason as its title. The name is the setting `expertName`, else the
+soul's name in words.
+
+What the dock does not do: it shows no answer of the expert (the answer is in its thread, one press
+away), and it does not answer a board question in place (the Agents page's Needs you does). It is
+drawn only where bb's own thread list stays. The code is `app/dock/Dock.tsx`, tested in
+`test/dock/dock.test.tsx`.
 
 ## The home
 

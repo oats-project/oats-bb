@@ -64,6 +64,12 @@ agents, their homes, identities and mail are OATS's and aweb's.
   run that failed), **Automations** (schedules and triggers in one list; a row's name opens the
   automation's own page, its menu has Open, Run now, Turn on / Turn off), **Recent runs** (where
   the setting `reports` is set) and **Idle**. A long list shows its first rows and "Show all N".
+  **Recent runs** and **Idle** are folded to their heading: press it to open. **Answer** on a
+  Needs you row opens the answer in place. With the setting `sample` on, the page shows sample
+  data and nothing on it acts.
+- **The dock** (the setting `expert`): one row at the bottom of the pages. Writing there sends to
+  the newest agent of the expert's soul, or starts one with the text as its task; **Open** leads
+  to its thread, where its answer is.
 - bb's own thread list: each agent is a bb thread in it. Only where the plugin's setting
   `threadList` is on does the plugin draw the sidebar itself: the workspace line, the agents as a
   tree (children under parents; one that waits carries its mark), the plugin's pages, then bb's

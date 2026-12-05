@@ -120,10 +120,19 @@ export function Lines({ text }: { text: string }) {
 }
 
 /** The frame of a full page (a navPanel): scrolls by itself, padded, readable width. */
-export function Page({ children, testId }: { children: ReactNode; testId: string }) {
+export function Page({ children, testId, dock = null }: { children: ReactNode; testId: string; /** what stays at the page's bottom, under what scrolls (the expert's dock); null: the page is as it was */ dock?: ReactNode }) {
+  if (dock === null)
+    return (
+      <div data-testid={testId} className="h-full min-h-0 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 text-sm text-foreground">{children}</div>
+      </div>
+    );
   return (
-    <div data-testid={testId} className="h-full min-h-0 overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 text-sm text-foreground">{children}</div>
+    <div className="flex h-full min-h-0 flex-col">
+      <div data-testid={testId} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 text-sm text-foreground">{children}</div>
+      </div>
+      {dock}
     </div>
   );
 }

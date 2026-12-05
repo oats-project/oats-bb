@@ -11,11 +11,12 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useBbNavigate, useRpc } from "@get-bb/plugin-sdk/app";
-import type { BbNavigate, PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
+import type { BbNavigate, PluginNavPanelProps, PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { NO_AUTOMATIONS } from "../../contract/automations";
 import type { AutomationKind, AutomationList, AutomationRow, RunReport } from "../../contract/automations";
 import { newestFirst, reportState } from "../../model/automations";
 import { messageResumes } from "../../model/rest";
+import { flatten, view } from "../../model/view";
 import { useActs } from "../automations/acts";
 import type { Acts } from "../automations/acts";
 import { HereContext } from "../automations/here";
@@ -30,6 +31,7 @@ import type { Entry } from "../home/board";
 import { useCli } from "../home/cli";
 import { AgentName, CliNotice, isLost, NeedsYouCard, OutsideCard, START, useOpen } from "../home/Home";
 import { openAct } from "../lifecycle";
+import { keepChoice, keptChoice, useSample } from "../mode";
 import { useOats } from "../oats";
 import type { Oats } from "../oats";
 import { useNow } from "../roster/now";
@@ -42,10 +44,12 @@ import { agentName } from "../ui/words";
 import { Frame, matches } from "../workspace/Workspace";
 import { hasNewAgent, newAgentHeld, openNewAgent, usePagesShown } from "../workspace/pages";
 import {
-  ageWords, automationLines, automationRows, AUTOMATIONS_SEARCH_FROM, AUTOMATIONS_SHOWN, IDLE_SHOWN, labelOf, NEEDS_SHOWN, problemsOf, PROBLEMS_SHOWN, reportByInstance,
+  ageWords, automationLines, automationRows, AUTOMATIONS_SEARCH_FROM, automationsShown, IDLE_SHOWN, labelOf, NEEDS_SHOWN, problemsOf, PROBLEMS_SHOWN, reportByInstance,
   reportTone, RESULT, RUNS_SHOWN, runWhat, summaryOf, whenWords, WORKING_SHOWN,
 } from "./model";
 import type { AutomationLine, Listed, Problem, Tone } from "./model";
+import { SAMPLE_LINE, SAMPLE_WORKSPACE, sampleOf } from "./sample";
+import { SampleMode, useSampleMode } from "./sample-mode";
 
 type Ready = Extract<Oats, { phase: "ready" }>;
 
@@ -114,6 +118,34 @@ function Capped<Item>({ items, most, testId, children }: { items: readonly Item[
   );
 }
 
+/**
+ * A section that is closed until its heading is pressed: the heading with its count is all that is
+ * drawn. For what a person looks at now and then (the runs that ended, the agents at rest). The
+ * choice is this window's, kept for its next load (the browser's own storage).
+ */
+function Fold({ id, title, n, testId, children }: { id: string; title: string; n: number; testId: string; children: ReactNode }) {
+  const key = `agents.open.${id}`;
+  const [open, setOpen] = useState(() => keptChoice(key) === "true");
+  const toggle = () => {
+    keepChoice(key, open ? null : "true");
+    setOpen(!open);
+  };
+  return (
+    <section data-testid={testId} data-open={open} className="flex min-w-0 flex-col gap-2">
+      <h2 className="m-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <button type="button" data-testid={`${testId}-toggle`} aria-expanded={open} className={`${TARGET} -my-2 inline-flex items-center gap-2 rounded text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground`} onClick={toggle}>
+          <span aria-hidden="true" className="inline-block w-3 text-center font-normal">
+            {open ? "▾" : "▸"}
+          </span>
+          <span>{title}</span>
+          <span className="font-normal normal-case">{n}</span>
+        </button>
+      </h2>
+      {open ? children : null}
+    </section>
+  );
+}
+
 /** One agent as a row: its mark, its name (which opens it), who it works for, a second line where there is something to say, and its facts at the row's end. */
 function AgentLine({ entry, oats, who, second, facts, testId, tone, act }: { entry: Entry; oats: Ready; who: string | null; second?: string | null; facts: readonly (string | null)[]; testId: string; /** the mark where it is not the agent's own state (a run that waits) */ tone?: Tone; act?: ReactNode }) {
   const said = facts.filter((fact): fact is string => fact !== null && fact !== "");
@@ -154,12 +186,13 @@ function AgentLine({ entry, oats, who, second, facts, testId, tone, act }: { ent
 /** One thing that is not right: its sentence, what more is known under it, and the one act that helps. */
 function ProblemRow({ problem, oats, entries, auto, held }: { problem: Problem; oats: Ready; entries: ReadonlyMap<string, Entry>; auto: Auto | null; held: boolean }) {
   const open = useOpen(oats);
+  const sample = useSampleMode();
   const entry = problem.kind === "agent" || problem.kind === "run" ? (problem.instance === null ? undefined : entries.get(problem.instance)) : undefined;
   let act: ReactNode = null;
   if (problem.kind === "scheduler") act = auto?.acts.schedulerAction ?? null;
   else if (problem.kind === "automation") {
     act = auto === null ? null : (
-      <Button data-testid="oats-problem-open" aria-label={`Open ${labelOf(problem.automation.id)}`} onClick={() => auto.onOpen(problem.automation)}>
+      <Button data-testid="oats-problem-open" disabled={sample} aria-label={`Open ${labelOf(problem.automation.id)}`} onClick={() => auto.onOpen(problem.automation)}>
         Open
       </Button>
     );
@@ -168,11 +201,11 @@ function ProblemRow({ problem, oats, entries, auto, held }: { problem: Problem; 
     const lost = isLost(entry, oats);
     act =
       lost && !messageResumes(entry.agent, entry.thread) ? (
-        <Button data-testid="oats-problem-start" disabled={held} onClick={() => openAct("start", entry.agent.instance)}>
+        <Button data-testid="oats-problem-start" disabled={held || sample} onClick={() => openAct("start", entry.agent.instance)}>
           {START}
         </Button>
       ) : (
-        <Button data-testid="oats-problem-open" aria-label={`Open ${agentName(entry.agent.instance)}`} onClick={(event) => open(entry).onClick(event)}>
+        <Button data-testid="oats-problem-open" disabled={sample} aria-label={`Open ${agentName(entry.agent.instance)}`} onClick={(event) => open(entry).onClick(event)}>
           Open
         </Button>
       );
@@ -180,20 +213,20 @@ function ProblemRow({ problem, oats, entries, auto, held }: { problem: Problem; 
     const again = problem.automation === null || auto === null ? undefined : auto.acts.menuOf(problem.automation).find((item) => item.id === "run");
     if (again !== undefined) {
       act = (
-        <Button data-testid="oats-problem-again" disabled={again.disabled === true} onClick={again.onSelect}>
+        <Button data-testid="oats-problem-again" disabled={again.disabled === true || sample} onClick={again.onSelect}>
           Run again
         </Button>
       );
     } else if (entry !== undefined) {
       act = (
-        <Button data-testid="oats-problem-open" aria-label={`Open ${agentName(entry.agent.instance)}`} onClick={(event) => open(entry).onClick(event)}>
+        <Button data-testid="oats-problem-open" disabled={sample} aria-label={`Open ${agentName(entry.agent.instance)}`} onClick={(event) => open(entry).onClick(event)}>
           Open
         </Button>
       );
     } else if (problem.automation !== null && auto !== null) {
       const row = problem.automation;
       act = (
-        <Button data-testid="oats-problem-open" aria-label={`Open ${labelOf(row.id)}`} onClick={() => auto.onOpen(row)}>
+        <Button data-testid="oats-problem-open" disabled={sample} aria-label={`Open ${labelOf(row.id)}`} onClick={() => auto.onOpen(row)}>
           Open
         </Button>
       );
@@ -224,19 +257,28 @@ const AUTOMATION_GRID = "@3xl:grid @3xl:grid-cols-[auto_minmax(0,1fr)_11rem_9rem
 /** One automation: its mark, its label with one line of what it does, when it runs, for whom, how its last run ended, and its menu. */
 function AutomationItem({ line, auto }: { line: AutomationLine; auto: Auto }) {
   const { row } = line;
+  const sample = useSampleMode();
   const off = line.state === "off" || line.state === "elsewhere";
+  // An automation that is off and could not run here anyway says why, in the place of what it does (that is on its own page).
+  const second = line.note ?? row.description;
   const menu = auto.acts.menuOf(row).filter((item) => item.id === "open" || item.id === "run" || item.id === "toggle").map((item) => (item.id === "toggle" ? { ...item, label: row.enabledHere ? "Turn off" : "Turn on" } : item));
   const fact = `min-w-0 break-words @3xl:flex @3xl:min-h-8 @3xl:items-center ${off ? "text-muted-foreground" : "text-foreground"}`;
   return (
     <li data-testid="oats-agents-automation" data-id={row.id} data-state={line.state} className={`${AUTOMATION_GRID} flex min-w-0 flex-wrap items-start gap-x-3 gap-y-0.5 border-t border-border py-2 first:border-t-0`}>
       <Mark tone={line.tone} label={line.state === "failed" ? "Not right" : line.state === "needs-you" ? "Needs you" : line.state === "running" ? "Running" : line.state === "on" ? "On" : "Off"} />
       <div className="flex min-w-0 flex-1 basis-3/4 flex-col @3xl:basis-auto">
-        <button type="button" data-testid="oats-agents-automation-open" title={shown(row.id)} className={`${NAME_BUTTON} ${off ? "text-muted-foreground" : ""}`} onClick={() => auto.onOpen(row)}>
-          {shown(line.label)}
-        </button>
-        {row.description === null || row.description === "" ? null : (
-          <p data-testid="oats-agents-automation-what" title={shown(row.description)} className={SECOND}>
-            {shown(row.description)}
+        {sample ? (
+          <span data-testid="oats-agents-automation-open" className={`${FIRST} min-w-0 break-words font-semibold ${off ? "text-muted-foreground" : "text-foreground"}`}>
+            {shown(line.label)}
+          </span>
+        ) : (
+          <button type="button" data-testid="oats-agents-automation-open" title={shown(row.id)} className={`${NAME_BUTTON} ${off ? "text-muted-foreground" : ""}`} onClick={() => auto.onOpen(row)}>
+            {shown(line.label)}
+          </button>
+        )}
+        {second === null || second === "" ? null : (
+          <p data-testid={line.note === null ? "oats-agents-automation-what" : "oats-agents-automation-note"} title={shown(line.note === null ? second : [second, row.description].filter(Boolean).join(" — "))} className={SECOND}>
+            {shown(second)}
           </p>
         )}
       </div>
@@ -259,6 +301,7 @@ function AutomationItem({ line, auto }: { line: AutomationLine; auto: Auto }) {
 /** One run, as a capability of the workspace recorded it: what ran, for whom, when, how it ended, and what it said. */
 function RunRow({ report, now, entry, oats }: { report: RunReport; now: number; entry: Entry | undefined; oats: Ready }) {
   const open = useOpen(oats);
+  const sample = useSampleMode();
   const what = runWhat(report);
   const state = reportState(report);
   const said = report.summary ?? (state === "waiting" ? (report.waiting?.text ?? null) : null);
@@ -273,7 +316,7 @@ function RunRow({ report, now, entry, oats }: { report: RunReport; now: number; 
       <Mark tone={reportTone(state)} label={RESULT[state]} />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          {entry === undefined ? (
+          {entry === undefined || sample ? (
             <span data-testid="oats-agents-run-what" className={`${FIRST} min-w-0 break-words font-semibold text-foreground`}>
               {name}
             </span>
@@ -301,22 +344,50 @@ function RunRow({ report, now, entry, oats }: { report: RunReport; now: number; 
   );
 }
 
-/** The automations' own section: every schedule and trigger in one list, with a search from twelve rows. */
+/**
+ * The automations' own section: every schedule and trigger in one list. It opens on the ones that
+ * are not right, need you or run, and the next ones up to six in all; "Show all N" gives the rest,
+ * and with them (from twelve automations) a search.
+ */
 function AutomationsSection({ lines, auto }: { lines: readonly AutomationLine[]; auto: Auto }) {
   const [query, setQuery] = useState("");
-  const found = query.trim() === "" ? lines : lines.filter((line) => matches(query, line.label, line.row.id, line.row.description, line.when, line.who, line.last));
+  const [all, setAll] = useState(false);
+  const first = automationsShown(lines);
+  const every = all || lines.length <= first;
+  // The search is the whole list's: over the first rows alone there is none.
+  const searching = every && lines.length >= AUTOMATIONS_SEARCH_FROM;
+  const found = !searching || query.trim() === "" ? lines : lines.filter((line) => matches(query, line.label, line.row.id, line.row.description, line.when, line.who, line.last, line.note));
+  const visible = every ? found : lines.slice(0, first);
   return (
     <Section title={AUTOMATIONS} n={lines.length} testId="oats-agents-automations">
-      {lines.length < AUTOMATIONS_SEARCH_FROM ? null : <SearchField label="Search automations" placeholder="Search automations" value={query} onChange={setQuery} />}
+      {searching ? <SearchField label="Search automations" placeholder="Search automations" value={query} onChange={setQuery} /> : null}
       {lines.length === 0 ? (
         <Empty>{NO_AUTOMATIONS_YET}</Empty>
-      ) : found.length === 0 ? (
-        <Empty>No automation matches.</Empty>
       ) : (
-        <div className="@container min-w-0">
-          <Capped items={found} most={AUTOMATIONS_SHOWN} testId="oats-agents-automations-all">
-            {(line) => <AutomationItem key={`${line.row.kind}:${line.row.id}`} line={line} auto={auto} />}
-          </Capped>
+        <div className="@container flex min-w-0 flex-col gap-2">
+          {visible.length === 0 ? (
+            <Empty>No automation matches.</Empty>
+          ) : (
+            <ul className="m-0 flex min-w-0 list-none flex-col p-0">
+              {visible.map((line) => (
+                <AutomationItem key={`${line.row.kind}:${line.row.id}`} line={line} auto={auto} />
+              ))}
+            </ul>
+          )}
+          {lines.length <= first ? null : (
+            <div>
+              <Button
+                data-testid="oats-agents-automations-all"
+                aria-expanded={all}
+                onClick={() => {
+                  setQuery("");
+                  setAll(!all);
+                }}
+              >
+                {all ? SHOW_FEWER : showAll(lines.length)}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </Section>
@@ -334,8 +405,9 @@ function Body({ auto, agentsShown }: { auto: Auto | null; agentsShown: boolean }
   return <Sections oats={oats} auto={auto} agentsShown={agentsShown} now={now} navigate={navigate as BbNavigate} soulsShown={pages.has("souls")} cliNotice={<CliNotice cli={cli} checking={checking} failure={checkFailure} onCheck={check} />} newAgentOff={newAgentHeld(oats.stale !== null, cli)} />;
 }
 
-function Sections({ oats, auto, agentsShown, now, navigate, soulsShown, cliNotice, newAgentOff }: { oats: Ready; auto: Auto | null; agentsShown: boolean; now: number; navigate: BbNavigate; soulsShown: boolean; cliNotice: ReactNode; newAgentOff: boolean }) {
-  const held = oats.stale !== null;
+function Sections({ oats, auto, agentsShown, now, navigate, soulsShown, cliNotice, newAgentOff, sample = false }: { oats: Ready; auto: Auto | null; agentsShown: boolean; now: number; navigate: BbNavigate; soulsShown: boolean; cliNotice: ReactNode; newAgentOff: boolean; /** what is drawn is the built-in sample: nothing acts */ sample?: boolean }) {
+  // (On the sample nothing is written to an agent: its rows are held, as while the roster shown is the last one read.)
+  const held = oats.stale !== null || sample;
   const made = useMemo(() => board(oats.view, now), [oats.view, now]);
   const all = agentsShown ? made.all : [];
   const entries = useMemo(() => new Map(all.map((entry) => [entry.agent.instance, entry])), [all]);
@@ -373,8 +445,8 @@ function Sections({ oats, auto, agentsShown, now, navigate, soulsShown, cliNotic
       <p data-testid="oats-agents-summary" className="m-0 min-w-0 text-foreground">
         {summaryOf({ working: working.length, needing: needCount, problems: problems.length })}
       </p>
-      {agentsShown && hasNewAgent(soulsShown) ? (
-        <Button variant={all.length === 0 ? "primary" : "default"} data-testid="oats-agents-new-agent" disabled={newAgentOff} onClick={() => void openNewAgent(navigate, soulsShown)}>
+      {agentsShown && (sample || hasNewAgent(soulsShown)) ? (
+        <Button variant={all.length === 0 ? "primary" : "default"} data-testid="oats-agents-new-agent" disabled={newAgentOff || sample} onClick={() => void openNewAgent(navigate, soulsShown)}>
           New agent
         </Button>
       ) : null}
@@ -385,6 +457,11 @@ function Sections({ oats, auto, agentsShown, now, navigate, soulsShown, cliNotic
   return (
     <HereContext.Provider value={hereOf(oats.deployment.machine)}>
       {auto?.acts.dialog ?? null}
+      {sample ? (
+        <p data-testid="oats-agents-sample" className={`m-0 ${SMALL}`}>
+          {SAMPLE_LINE}
+        </p>
+      ) : null}
       {head}
       <RosterNotice oats={oats} />
       {cliNotice}
@@ -418,9 +495,9 @@ function Sections({ oats, auto, agentsShown, now, navigate, soulsShown, cliNotic
                   facts={[ageWords(reportOf.get(entry.agent.instance)?.waiting?.since ?? null, now)]}
                 />
               ) : entry.status.state === "outside" ? (
-                <OutsideCard key={entry.agent.instance} entry={entry} oats={oats} held={held} />
+                <OutsideCard key={entry.agent.instance} entry={entry} oats={oats} held={held} row />
               ) : (
-                <NeedsYouCard key={entry.agent.instance} entry={entry} oats={oats} held={held} who={whoOf(entry)} />
+                <NeedsYouCard key={entry.agent.instance} entry={entry} oats={oats} held={held} who={whoOf(entry)} row soul={soulOf(entry)} />
               )
             }
           </Capped>
@@ -449,19 +526,19 @@ function Sections({ oats, auto, agentsShown, now, navigate, soulsShown, cliNotic
       {auto === null || (rows.length === 0 && (auto.loading || gate !== null)) ? null : <AutomationsSection lines={lines} auto={auto} />}
 
       {reports === null || runs.length === 0 ? null : (
-        <Section title={RECENT_RUNS} n={runs.length} testId="oats-agents-runs">
+        <Fold id="runs" title={RECENT_RUNS} n={runs.length} testId="oats-agents-runs">
           <Capped items={runs} most={RUNS_SHOWN} testId="oats-agents-runs-all">
             {(report) => <RunRow key={report.runId} report={report} now={now} entry={report.instance === null ? undefined : entries.get(report.instance)} oats={oats} />}
           </Capped>
-        </Section>
+        </Fold>
       )}
 
       {idle.length === 0 ? null : (
-        <Section title={IDLE} n={idle.length} testId="oats-agents-idle">
+        <Fold id="idle" title={IDLE} n={idle.length} testId="oats-agents-idle">
           <Capped items={idle} most={IDLE_SHOWN} testId="oats-agents-idle-all">
             {(entry) => <AgentLine key={entry.agent.instance} entry={entry} oats={oats} who={whoOf(entry)} testId="oats-agents-idle-row" facts={[soulOf(entry), entry.status.state === "idle" ? null : entry.status.word]} />}
           </Capped>
-        </Section>
+        </Fold>
       )}
     </HereContext.Provider>
   );
@@ -525,10 +602,76 @@ function WithAutomations({ agentsShown }: { agentsShown: boolean }) {
   return <Body auto={auto} agentsShown={agentsShown} />;
 }
 
-/** The page. `home` in the setting `pages` shows its agents, `automations` its automations and their runs. */
+// ---- the sample (the setting `sample`) ----
+const noop = () => undefined;
+/** The automations' acts on the sample: every one is there, and off. */
+const SAMPLE_ACTS: Acts = {
+  result: null,
+  switchOf: () => null,
+  menuOf: (row) => [
+    { id: "open", label: "Open", onSelect: noop, disabled: true },
+    { id: "run", label: "Run now", onSelect: noop, disabled: true },
+    { id: "toggle", label: row.enabledHere ? "Turn off" : "Turn on", onSelect: noop, disabled: true },
+  ],
+  rowParts: () => ({}),
+  schedulerAction: null,
+  dialog: null,
+};
+
+/**
+ * The page over its built-in sample: the same sections, drawn by the same rules from sample agents,
+ * automations and runs. It reads no machine (no roster, no automations, no CLI check), and nothing
+ * on it acts: a name is text, and every button is off.
+ */
+function SamplePage() {
+  const now = useNow();
+  const navigate = useBbNavigate();
+  // The sample is counted back from the moment the page opened: its ages then grow with the clock, as a deployment's do.
+  const from = useRef(Date.now()).current;
+  const { oats, auto } = useMemo(() => {
+    const data = sampleOf(from);
+    const threads = data.threads as unknown as PluginSidebarThread[];
+    const made = view(data.agents, data.threads);
+    const nodes = flatten(made.roots);
+    const ready: Ready = {
+      phase: "ready",
+      threads,
+      threadById: new Map(threads.map((thread) => [thread.id, thread])),
+      retry: noop,
+      reread: noop,
+      soulOf: (agent) => agent.soul,
+      stale: null,
+      at: new Date(from).toISOString(),
+      deployment: { root: "", workspace: SAMPLE_WORKSPACE, machine: SAMPLE_WORKSPACE },
+      agents: data.agents,
+      view: made,
+      gone: new Set(),
+      whereOf: () => "open",
+      nodeByThread: new Map(nodes.map((node) => [node.thread.id, node])),
+      nodeByInstance: new Map(nodes.map((node) => [node.agent.instance, node])),
+    };
+    const lists: Auto = { lists: { schedule: data.schedule, trigger: data.trigger }, error: null, loading: false, reports: { runs: data.runs, error: null }, acts: SAMPLE_ACTS, retry: noop, onOpen: noop };
+    return { oats: ready, auto: lists };
+  }, [from]);
+  return (
+    <SampleMode.Provider value={true}>
+      <Sections oats={oats} auto={auto} agentsShown now={now} navigate={navigate as BbNavigate} soulsShown={false} cliNotice={null} newAgentOff sample />
+    </SampleMode.Provider>
+  );
+}
+
+/** The page. `home` in the setting `pages` shows its agents, `automations` its automations and their runs; the setting `sample` draws the built-in sample in their place. */
 export function AgentsPage(_props: PluginNavPanelProps) {
   const pages = usePagesShown();
+  const sample = useSample();
   const agentsShown = pages.has("home");
+  if (sample) {
+    return (
+      <Frame tab="home" testId="oats-agents-page" gap="gap-4" quiet>
+        <SamplePage />
+      </Frame>
+    );
+  }
   return (
     <Frame tab="home" testId="oats-agents-page" gap="gap-4">
       {pages.has("automations") ? <WithAutomations agentsShown={agentsShown} /> : <Body auto={null} agentsShown={agentsShown} />}

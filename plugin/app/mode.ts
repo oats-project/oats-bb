@@ -80,3 +80,30 @@ export function useRememberSettings(): void {
     if (list !== null) keep(THREAD_LIST_KEY, list ? "true" : null);
   }, [list]);
 }
+
+// ---- settings the pages read at once (no slot is registered with them) ----
+/** A soul's key as a setting gives it: trimmed, bounded; "" for one that is no text. */
+const soulKeyOf = (value: unknown): string => (typeof value === "string" ? value.trim().slice(0, 128) : "");
+
+/**
+ * The expert of the dock (the settings `expert` and `expertName`): the soul's key, and the name a
+ * person gave it ("" for none: the soul's name in words). Null: no expert is set, bb has not read
+ * the settings yet, or the plugin draws the sidebar itself (the dock belongs to the quiet pages).
+ */
+export function useExpert(): { soul: string; name: string } | null {
+  const settings = useSettings();
+  const soul = soulKeyOf(settings.values?.expert);
+  if (soul === "" || ownThreadList()) return null;
+  const name = settings.values?.expertName;
+  return { soul, name: typeof name === "string" ? name.replace(/\s+/g, " ").trim().slice(0, TITLE_MAX) : "" };
+}
+
+/** Whether the Agents page draws its built-in sample (the setting `sample`). */
+export function useSample(): boolean {
+  const value: unknown = useSettings().values?.sample;
+  return value === true || value === "true";
+}
+
+/** A choice of this window, kept in the browser's own storage (a section that is open): null where nothing is kept. */
+export const keptChoice = (key: string): string | null => kept(`oats.${key}`);
+export const keepChoice = (key: string, value: string | null): void => keep(`oats.${key}`, value);

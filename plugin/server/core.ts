@@ -175,6 +175,29 @@ export function createCore(bb: BbPluginApi) {
         "Off (the default): bb's own thread list stays, and the plugin adds one entry to bb's navigation. On: the plugin draws the sidebar's thread list itself, the OATS agents as a tree and every other thread under them. A change shows after bb's window is loaded once more.",
       default: false,
     },
+    // Read by the app alone (app/dock): the soul whose agent answers in the dock at the bottom of the plugin's pages.
+    expert: {
+      type: "string",
+      label: "Expert",
+      description:
+        "A soul of the workspace, by its name (as `oats souls` lists it). The plugin's pages then have a dock at the bottom: what a person writes there goes to the newest agent of that soul that can be written to, or starts one with it as its task. Empty (the default): no dock.",
+      default: "",
+    },
+    // Read by the app alone (app/dock): the name the dock gives the expert.
+    expertName: {
+      type: "string",
+      label: "Expert's name",
+      description: "The name the dock shows for the expert. Empty: the soul's name in words.",
+      default: "",
+    },
+    // Read by the app alone (app/agents): the Agents page draws built-in sample data, and reads no machine.
+    sample: {
+      type: "boolean",
+      label: "Sample data",
+      description:
+        "On: the Agents page shows built-in sample data (14 agents, 24 automations, 30 runs) under the line \"Sample data\", to judge how the page reads; nothing on it acts, and it reads nothing from the machine. Off (the default): the deployment.",
+      default: false,
+    },
     // Read by Automations alone (server/automations.ts). It changes nothing of where OATS is read: a change of it makes no other roster.
     reports: {
       type: "string",

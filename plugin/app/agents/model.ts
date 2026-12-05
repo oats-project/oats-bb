@@ -99,6 +99,12 @@ export function cannotRun(row: AutomationRow): string | null {
   return null;
 }
 
+/** Why an automation that is OFF could not run on this machine even if it were turned on, as the end of "Off · …"; null where nothing would stop it (or it is on, or another machine's). */
+export function offWhy(row: AutomationRow): string | null {
+  if (row.enabled || row.reason === "assigned-elsewhere") return null;
+  return cannotRun({ ...row, enabled: true });
+}
+
 export type AutomationState = "failed" | "needs-you" | "running" | "on" | "elsewhere" | "off";
 export type AutomationLine = {
   row: AutomationRow;
@@ -110,6 +116,8 @@ export type AutomationLine = {
   tone: Tone;
   /** "Today 09:00 · Done", "2 min ago · Failed", "Needs you", "Running", "No run yet", "Off", "On another machine" */
   last: string;
+  /** An automation that is off and could not run here anyway: "Off · this machine does not trust it yet", for its second line. Null: nothing to add. */
+  note: string | null;
 };
 const ORDER: Record<AutomationState, number> = { failed: 0, "needs-you": 1, running: 2, on: 3, elsewhere: 4, off: 5 };
 const TONE: Record<AutomationState, Tone> = { failed: "failed", "needs-you": "needs-you", running: "working", on: "on", elsewhere: "off", off: "off" };
@@ -146,7 +154,8 @@ export function automationLine(row: AutomationRow, reports: readonly RunReport[]
   else if (report !== null && reported !== null) last = [whenWords(reportAt(report), now), RESULT[reported]].filter(Boolean).join(" · ");
   else if (row.lastRun !== null) last = [whenWords(runTime(row.lastRun), now), "Started"].filter(Boolean).join(" · ");
   else last = "No run yet";
-  return { row, label: labelOf(row.id), when: automationWhen(row), who: report?.owner ?? null, state, tone: TONE[state], last };
+  const why = state === "off" ? offWhy(row) : null;
+  return { row, label: labelOf(row.id), when: automationWhen(row), who: report?.owner ?? null, state, tone: TONE[state], last, note: why === null ? null : `Off · ${why}` };
 }
 
 /** The automations' list: what needs a person first (failed, needs you), then running, on, another machine's, off; each group in the lists' own order. */
@@ -156,6 +165,14 @@ export function automationLines(rows: readonly AutomationRow[], reports: readonl
     .sort((a, b) => ORDER[a.line.state] - ORDER[b.line.state] || a.at - b.at)
     .map((each) => each.line);
 }
+
+/** An automation that a person must look at now, or that runs now: it is never behind "Show all N". */
+export const isUrgent = (line: Pick<AutomationLine, "state">): boolean => line.state === "failed" || line.state === "needs-you" || line.state === "running";
+/**
+ * How many automations the list shows before "Show all N": every one that failed, needs you or
+ * runs (they are first in the list), then the next ones up to `most` in all.
+ */
+export const automationsShown = (lines: readonly Pick<AutomationLine, "state">[], most: number = AUTOMATIONS_SHOWN): number => Math.min(lines.length, Math.max(most, lines.filter(isUrgent).length));
 
 /** Whether the host scheduler is off while something here waits on it: nothing scheduled runs. */
 export function schedulerStops(lists: readonly (AutomationList | null | undefined)[]): boolean {
@@ -267,7 +284,7 @@ export function summaryOf({ working, needing, problems }: { working: number; nee
 export const NEEDS_SHOWN = 6;
 export const WORKING_SHOWN = 6;
 export const PROBLEMS_SHOWN = 6;
-export const AUTOMATIONS_SHOWN = 12;
+export const AUTOMATIONS_SHOWN = 6;
 export const RUNS_SHOWN = 8;
 export const IDLE_SHOWN = 4;
 /** From how many automations the list has a search field. */

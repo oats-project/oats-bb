@@ -37,7 +37,10 @@ async function page({ over = {}, agents, settings, panel = "oats", subPath = "" 
   return renderSlot<{ subPath: string }, Contract>(entry, { subPath }, { rpc: handlers({ automations: answer(), ...over }, agents), sidebarThreads: sidebarThreads(), sdk: NO_INTERACTIONS, ...(settings === undefined ? {} : { settings }) });
 }
 const tabs = (container: HTMLElement) => Array.from(container.querySelector('[role="tablist"]')!.querySelectorAll('[role="tab"]')).map((tab) => `${tab.textContent!.replace(/\d+$/, "")}:${tab.getAttribute("aria-selected")}`);
-const heading = (section: HTMLElement) => section.querySelector("h2")!.textContent;
+/** A section's heading; one that folds has its arrow before the words. */
+const heading = (section: HTMLElement) => section.querySelector("h2")!.textContent!.replace(/^[▸▾]/, "");
+/** Opens a section that is folded to its heading (Recent runs, Idle). */
+const unfold = (slot: { getByTestId(id: string): HTMLElement }, id: string) => fireEvent.click(slot.getByTestId(`${id}-toggle`));
 const texts = (within_: HTMLElement, id: string) => Array.from(within_.querySelectorAll(`[data-testid="${id}"]`)).map((element) => element.textContent);
 const SECTIONS = ["oats-agents-head", "oats-agents-needs", "oats-agents-working", "oats-agents-problems", "oats-agents-automations", "oats-agents-runs", "oats-agents-idle"];
 
@@ -65,6 +68,10 @@ test("what needs you is answered in place: the question and a reply box on the p
   expect(cards).toHaveLength(3);
   expect(within(cards[0]!).getByTestId("oats-needs-name").textContent).toBe("Release 070 maintainer");
   expect(within(cards[0]!).getByTestId("oats-needs-question").textContent).toBe("Green light at 9f2e1c? Second reader done.");
+  // A hairline row, not a box: the reply opens in place on "Answer".
+  expect(cards[0]!.hasAttribute("data-row")).toBe(true);
+  expect(within(cards[0]!).queryByTestId("oats-reply-text")).toBeNull();
+  fireEvent.click(within(cards[0]!).getByTestId("oats-needs-answer"));
   expect(within(cards[0]!).getByTestId("oats-reply-text")).toBeTruthy();
 });
 
@@ -73,14 +80,18 @@ test("an agent's row is its name as words and its soul as words: no id, no machi
   const working = await slot.findByTestId("oats-agents-working");
   expect(texts(working, "oats-agents-name")).toEqual(["Redesign ui lead", "Desktop mockups developer", "Kernel fix developer"]);
   expect(texts(working, "oats-agents-facts")).toEqual(["Oats product expert", "Oats desktop developer", "Oats developer"]);
+  // Idle is folded to its heading until it is pressed.
+  expect(texts(slot.getByTestId("oats-agents-idle"), "oats-agents-idle-row")).toEqual([]);
+  unfold(slot, "oats-agents-idle");
   expect(texts(slot.getByTestId("oats-agents-idle"), "oats-agents-idle-row")).toEqual(["Harvest knowledge helperKnowledge harvester", "Weekly digest helperOats expert · Stopped"]);
 });
 
 test("the automations are ONE list, schedules and triggers together, what is not right first; a row says when in words, for whom and how the last run ended", async () => {
   const slot = await page();
   const list = await slot.findByTestId("oats-agents-automations");
-  const rows = within(list).getAllByTestId("oats-agents-automation");
-  expect(rows).toHaveLength(12); // the first twelve of 18, the rest behind "Show all 18"
+  let rows = within(list).getAllByTestId("oats-agents-automation");
+  expect(rows).toHaveLength(8); // every one that failed, needs you or runs (8 of the 18), the rest behind "Show all 18"
+  expect(rows.every((each) => ["failed", "needs-you", "running"].includes(each.dataset.state!))).toBe(true);
   const rank: Record<string, number> = { failed: 0, "needs-you": 1, running: 2, on: 3, elsewhere: 4, off: 5 };
   const ranks = rows.map((row) => rank[row.dataset.state!]!);
   expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
@@ -89,6 +100,11 @@ test("the automations are ONE list, schedules and triggers together, what is not
   expect(said("local/daily-review")).toEqual(["Daily review", "Weekdays 09:00", "Marta", "Needs you"]);
   expect(said("local/hourly-check").slice(0, 3)).toEqual(["Hourly check", "Every hour", "—"]);
   expect(said("local/hourly-check")[3]).toMatch(/ · Did not start$/);
+  // The rest of the list is one press away.
+  fireEvent.click(within(list).getByTestId("oats-agents-automations-all"));
+  rows = within(list).getAllByTestId("oats-agents-automation");
+  expect(rows).toHaveLength(18);
+  expect(rows.map((each) => rank[each.dataset.state!]!)).toEqual(rows.map((each) => rank[each.dataset.state!]!).sort((x, y) => x - y));
   expect(said("oats-real/nightly-digest")[3]).toMatch(/ · Done$/);
   expect(within(row("oats-real/nightly-digest")).getByTestId("oats-agents-automation-what").textContent).toBe("Write the nightly digest of what the team shipped");
   // No cron text, no id and no chip of a machine's state anywhere in the list.
@@ -97,9 +113,6 @@ test("the automations are ONE list, schedules and triggers together, what is not
   fireEvent.click(within(row("oats-real/nightly-digest")).getByRole("button", { name: "Actions for Nightly digest" }));
   const items = within(row("oats-real/nightly-digest")).getAllByRole("menuitem").map((item) => item.textContent);
   expect(items).toEqual(["Open", "Run now", "Turn off"]);
-  // The rest of the list is one press away, and comes back.
-  fireEvent.click(within(list).getByTestId("oats-agents-automations-all"));
-  expect(within(list).getAllByTestId("oats-agents-automation")).toHaveLength(18);
   expect(within(list).getAllByTestId("oats-agents-automation").filter((each) => each.dataset.state === "off").map((each) => within(each).getByTestId("oats-agents-automation-last").textContent)).toContain("Off");
 });
 
@@ -159,12 +172,17 @@ test("an agent that was lost with a question open is a problem that says so, wit
   expect(within(lost).getByTestId("oats-problem-sentence").textContent).toBe("Weekly digest helper was lost while it waited for an answerfor Joan Reyero");
   expect(within(lost).getByTestId("oats-problem-detail").textContent).toBe("Is the desk working for you in bb?");
   expect(lost.querySelectorAll("button")).toHaveLength(1);
+  unfold(slot, "oats-agents-idle");
   expect(texts(slot.getByTestId("oats-agents-idle"), "oats-agents-name")).toEqual(["Harvest knowledge helper"]);
 });
 
 test("the recent runs are the newest eight, each: what ran, for whom, what it said, when and how it ended", async () => {
   const slot = await page();
   const runs = await slot.findByTestId("oats-agents-runs");
+  // Folded to its heading until it is pressed; the choice is kept for the window's next load.
+  expect(within(runs).queryAllByTestId("oats-agents-run")).toHaveLength(0);
+  unfold(slot, "oats-agents-runs");
+  expect(localStorage.getItem("oats.agents.open.runs")).toBe("true");
   const rows = within(runs).getAllByTestId("oats-agents-run");
   expect(rows).toHaveLength(8);
   expect(within(rows[0]!).getByTestId("oats-agents-run-what").textContent).toBe("Pr triage");
@@ -235,15 +253,43 @@ test("sixty agents and thirty-seven automations stay one readable page: every li
   const slot = await page({ agents, over: { automations: answer({ schedule: many, trigger: triggers("trigger-list-empty.json"), runs: [] }) } });
   const list = await slot.findByTestId("oats-agents-automations");
   expect(heading(list)).toBe("Automations37");
-  expect(within(list).getAllByTestId("oats-agents-automation")).toHaveLength(12);
+  // What failed, needs you or runs is never hidden (18 of these 37); the rest is behind "Show all 37".
+  expect(within(list).getAllByTestId("oats-agents-automation")).toHaveLength(18);
+  expect(within(list).queryByTestId("oats-search")).toBeNull();
   expect(within(list).getByTestId("oats-agents-automations-all").textContent).toBe("Show all 37");
   const shown = (id: string, row: string) => within(slot.getByTestId(id)).queryAllByTestId(row).length;
   expect(shown("oats-agents-working", "oats-agents-working-row")).toBeLessThanOrEqual(6);
   expect(shown("oats-agents-idle", "oats-agents-idle-row")).toBeLessThanOrEqual(4);
   expect(within(slot.getByTestId("oats-agents-problems")).getAllByTestId("oats-problem").length).toBeLessThanOrEqual(6);
   expect(within(slot.getByTestId("oats-agents-needs")).getAllByTestId("oats-needs-card").length).toBeLessThanOrEqual(6);
-  // Search narrows the list by a row's words.
+  // Search is over the whole list: it comes with "Show all", and narrows the list by a row's words.
+  fireEvent.click(within(list).getByTestId("oats-agents-automations-all"));
   const search = within(list).getByTestId("oats-search").querySelector("input") ?? (within(list).getByTestId("oats-search") as HTMLInputElement);
   fireEvent.change(search, { target: { value: "job 37" } });
   await waitFor(() => expect(within(list).getAllByTestId("oats-agents-automation").map((row) => row.dataset.id)).toEqual(["local/job-37"]));
+});
+
+test("the setting `sample` draws built-in sample data under one line that says so; nothing is read from the machine and nothing acts", async () => {
+  const slot = await page({ settings: { sample: true } });
+  expect((await slot.findByTestId("oats-agents-sample")).textContent).toBe("Sample data");
+  // The same sections by the same rules, with more on them than a new deployment has.
+  expect(heading(slot.getByTestId("oats-agents-needs"))).toMatch(/^Needs you\d+$/);
+  expect(heading(slot.getByTestId("oats-agents-automations"))).toBe("Automations24");
+  expect(heading(slot.getByTestId("oats-agents-runs"))).toBe("Recent runs30");
+  expect(slot.inspection.rpcCalls.filter((call) => ["automations", "snapshot", "souls", "capabilities", "teams"].includes(call.method))).toEqual([]);
+  // Every button of the page's own is off: the sample is to read.
+  const buttons = Array.from(slot.getByTestId("oats-agents-page").querySelectorAll<HTMLButtonElement>("button")).filter((button) => !button.dataset.testid?.endsWith("-toggle") && !button.dataset.testid?.endsWith("-all") && button.getAttribute("role") !== "tab" && button.dataset.testid !== "oats-needs-answer" && button.getAttribute("aria-haspopup") === null);
+  expect(buttons.filter((button) => !button.disabled).map((button) => button.dataset.testid)).toEqual([]);
+});
+
+test("an automation that is off and could not run here anyway says why on its second line, and is no problem", async () => {
+  const schedule = schedules();
+  const off = { ...schedule.rows.find((row) => row.reason === "untrusted")!, id: "local/weekly-churn-brief", name: "weekly-churn-brief", enabled: false, enabledHere: false };
+  const slot = await page({ over: { automations: answer({ schedule: { ...schedule, rows: [...schedule.rows, off] } }) } });
+  const list = await slot.findByTestId("oats-agents-automations");
+  fireEvent.click(within(list).getByTestId("oats-agents-automations-all"));
+  const row = within(list).getAllByTestId("oats-agents-automation").find((each) => each.dataset.id === "local/weekly-churn-brief")!;
+  expect(row.dataset.state).toBe("off");
+  expect(within(row).getByTestId("oats-agents-automation-note").textContent).toBe("Off · this machine does not trust it yet");
+  expect(texts(slot.getByTestId("oats-agents-problems"), "oats-problem-sentence").filter((sentence) => sentence!.startsWith("Weekly churn brief"))).toEqual([]);
 });

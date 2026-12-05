@@ -32,6 +32,7 @@ import { RowFacts } from "../ui/row-facts";
 import { Button, Card, Code, CopyButton, Disclosure, Dot, Empty, Fact, Facts, INPUT, Loading, Mark, Notice, Page, Section, State, StatusLine, TARGET, plainClick } from "../ui";
 import { refusalLines, shown } from "../ui/text";
 import { agentName, waitingLabel } from "../ui/words";
+import { Owner, OWNER_ROW, ownerSays } from "../ui/owner";
 import { Frame } from "../workspace/Workspace";
 import { hasNewAgent, newAgentHeld, openNewAgent, pageTiles, usePagesShown } from "../workspace/pages";
 import type { PageLink } from "../workspace/pages";
@@ -262,7 +263,7 @@ export function OutsideCard({ entry, oats, held, row = false }: { entry: Entry; 
   );
 }
 
-export function NeedsYouCard({ entry, oats, held, who = null, row = false, soul = null }: { entry: Entry; oats: Ready; held: boolean; /** the person the agent works for, where a run report names one: said under its name ("For Joan") */ who?: string | null; /** drawn as a hairline row (the Agents page), not a card: the question under the name, and "Answer" opens the choices or the reply in place */ row?: boolean; /** the row's word for the agent's soul (a label in words) */ soul?: string | null }) {
+export function NeedsYouCard({ entry, oats, held, who = null, owners = false, row = false, soul = null }: { entry: Entry; oats: Ready; held: boolean; /** the owner of the agent's run, where a run report names one: on a row a quiet value in its own place at the row's end; on a card a line under its name */ who?: string | null; /** a row of the list names an owner: every row keeps the owner's place */ owners?: boolean; /** drawn as a hairline row (the Agents page), not a card: the question under the name, and "Answer" opens the choices or the reply in place */ row?: boolean; /** the row's word for the agent's soul (a label in words) */ soul?: string | null }) {
   // (Asked of the roster this card is drawn from, never by a read of its own: a card that mounts must not read OATS again.)
   useActed();
   const reading = readingNow(oats, entry.agent.instance);
@@ -486,24 +487,19 @@ export function NeedsYouCard({ entry, oats, held, who = null, row = false, soul 
       </Notice>
     );
   if (row) {
-    // A hairline row, as the Agents page's other rows: the dot, the name with whom it works for, its soul and how long
+    // A hairline row, as the Agents page's other rows: the dot, the name, its soul and how long
     // it waits; the question under it. What answers it (the choices, the reply, the board's question) opens IN PLACE on
     // "Answer"; an arm that is no answer (not running, in its thread, answered) is said at once, and its button leads on.
     const inPlace = arm === "reply" || arm === "choices";
     const facts = [soul, entry.status.since].filter((fact): fact is string => typeof fact === "string" && fact !== "");
     return (
-      <li data-testid="oats-needs-card" data-row="" data-instance={entry.agent.instance} data-offer={offer === "stopped" || offer === "unreachable" || answered === null ? offer : "answered"} className={`${HAIRLINE_ROW} ${ROW_OPENS}`} {...rowPress(open.onClick)}>
+      <li data-testid="oats-needs-card" data-row="" data-instance={entry.agent.instance} data-offer={offer === "stopped" || offer === "unreachable" || answered === null ? offer : "answered"} className={`${HAIRLINE_ROW} ${OWNER_ROW} ${ROW_OPENS}`} {...rowPress(open.onClick)}>
         <span className={HAIRLINE_DOT}>
           <Dot state={entry.status.state} />
         </span>
         <div data-testid="oats-needs-card-body" className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <AgentName entry={entry} oats={oats} testId="oats-needs-name" />
-            {who === null ? null : (
-              <span data-testid="oats-needs-for" className="text-xs text-muted-foreground">
-                {`for ${shown(who)}`}
-              </span>
-            )}
             {facts.length === 0 ? null : (
               <span data-testid="oats-needs-facts" className="text-xs text-muted-foreground">
                 {facts.map((fact) => shown(fact)).join(" · ")}
@@ -526,6 +522,7 @@ export function NeedsYouCard({ entry, oats, held, who = null, row = false, soul 
           {inPlace && !opened ? null : arms}
           {failed}
         </div>
+        {who === null && !owners ? null : <Owner who={who} testId="oats-needs-owner" />}
         {inPlace ? (
           <Button data-testid="oats-needs-answer" aria-expanded={opened} aria-label={`${ANSWER}: ${name}`} onClick={() => setOpened(!opened)}>
             {ANSWER}
@@ -568,7 +565,7 @@ export function NeedsYouCard({ entry, oats, held, who = null, row = false, soul 
         </div>
         {who === null ? null : (
           <p data-testid="oats-needs-for" className="m-0 text-xs text-muted-foreground">
-            {`For ${shown(who)}`}
+            {ownerSays(who)}
           </p>
         )}
         {waitInline ? null : wait}

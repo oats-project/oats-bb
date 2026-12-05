@@ -32,6 +32,21 @@ export type StripTab = (typeof STRIP)[number]["path"];
  * strip has no tab of the automations' own.
  */
 export const QUIET_STRIP = [{ path: "home", title: "Agents" }, ...PAGES] as const;
+/**
+ * The navigation where bb's own thread list stays: TWO top tabs, each with its own sub-navigation
+ * (two levels, never a third). Agents: who runs now (`home`, "Running") and the automations.
+ * Setup: the Workspace page's four. Every item is a route of its own; the setting `pages` says
+ * which are shown, a top tab with none shown is not drawn, and a sub-navigation of one is not drawn.
+ */
+export const GROUPS = [
+  { id: "agents", title: "Agents", pages: [{ path: "home", title: "Running" }, { path: "automations", title: "Automations" }] },
+  { id: "setup", title: "Setup", pages: PAGES },
+] as const satisfies readonly { id: string; title: string; pages: readonly { path: StripTab; title: string }[] }[];
+export type GroupId = (typeof GROUPS)[number]["id"];
+/** The top tab a page is under. */
+export const groupOf = (path: StripTab): GroupId => (path === "home" || path === "automations" ? "agents" : "setup");
+/** A top tab's pages that the setting `pages` shows, in their order. */
+export const groupPages = (pages: { has(id: string): boolean }, id: GroupId): readonly { path: StripTab; title: string }[] => GROUPS.find((group) => group.id === id)!.pages.filter((page) => pages.has(page.path));
 /** The strip this window draws. */
 export const stripNow = (): readonly { path: StripTab; title: string }[] => (ownThreadList() ? STRIP : QUIET_STRIP);
 /**

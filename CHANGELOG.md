@@ -13,6 +13,13 @@
   - The plugin's tab in a thread's side panel is on an agent's thread only. While OATS cannot be read, a thread's header and menu say nothing of it; the plugin's pages say it.
   - With `threadList` on, the sidebar, the tab on every thread and the notices on every thread are as they were in 0.8.0.
 
+- **Two top tabs, Agents and Setup, each with its sub-navigation.** Where bb's own thread list stays, the one strip of five tabs is gone.
+  - **Agents** has **Running** (the figures, Needs you, the agents that run, then the other agents) and **Automations** (the automations, all of them, then Recent runs). **Setup** has Souls, Capabilities, Teams, Machines.
+  - Every item is a route of its own: `/plugins/oats/home` is Running, `/plugins/oats/automations` is Automations. The entry opens Agents › Running; an automation's own page keeps Agents › Automations selected.
+  - The setting `pages` still decides: a sub-tab that is not shown is not drawn, a sub-navigation of one is not drawn, a top tab with nothing under it is not drawn.
+  - On Running, the agents that work are their own list; the ones in trouble are always shown under **Not running**, and the ones at rest are behind **Show N idle**. The figure "Working" is now "Running"; Runs today leads to Automations.
+  - The Automations list is whole: no "Show all N" there (the search stays, from 12 rows).
+- **A run's owner has its own place on a row.** "for Jonathan" beside a name is gone. The owner is a quiet value at the row's end, the same on agents, questions, runs and automations, titled "Owner: Jonathan".
 - **The dock: write to one expert from every page.** The setting `expert` names a soul; the plugin's pages then have one row at the bottom ("Ask <name>", Send, Open). It writes to the newest agent of that soul, or starts one with the text as its task. `expertName` names it. Off by default.
 - **The Agents page is redesigned: figures, two lists, and every row opens.**
   - It starts with four figures: Working, Need you, Runs today, Failed. Each is a number over one line of what it counts. They replace the line "3 agents work · 1 needs you · 2 problems".

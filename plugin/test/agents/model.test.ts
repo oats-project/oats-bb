@@ -152,13 +152,13 @@ describe("the figures over the page", () => {
   const given = { agents: 9, working: 3, needing: 2, longestWait: new Date(NOW - 3 * 3600e3).toISOString(), reports: reports(), failedAgents: 1, failedAutomations: 2, now: NOW };
   it("are four: who works, who needs you, the runs of today, what failed; each with one line of what it counts", () => {
     const figures = figuresOf(given);
-    expect(figures.map((figure) => figure.label)).toEqual(["Working", "Need you", "Runs today", "Failed"]);
+    expect(figures.map((figure) => figure.label)).toEqual(["Running", "Need you", "Runs today", "Failed"]);
     expect(figures.map((figure) => figure.value)).toEqual([3, 2, expect.any(Number), 3]);
     expect(figures.map((figure) => figure.detail)).toEqual(["of 9 agents", "Longest wait 3 h", expect.stringMatching(/^\d+ in the last 7 days$/), "2 automations · 1 agent"]);
   });
   it("say so in words where they count nothing, and never a zero for what is not known", () => {
     const figures = figuresOf({ ...given, agents: 1, working: 0, needing: 0, longestWait: null, reports: null, failedAgents: 0, failedAutomations: 0 });
-    expect(figures.map((figure) => [figure.label, figure.value, figure.detail])).toEqual([["Working", 0, "of 1 agent"], ["Need you", 0, "Nothing waits for you"], ["Runs today", null, "No run reports"], ["Failed", 0, "Nothing failed"]]);
+    expect(figures.map((figure) => [figure.label, figure.value, figure.detail])).toEqual([["Running", 0, "of 1 agent"], ["Need you", 0, "Nothing waits for you"], ["Runs today", null, "No run reports"], ["Failed", 0, "Nothing failed"]]);
     expect(figuresOf({ ...given, needing: 1 })[1]!.label).toBe("Needs you");
   });
   it("count a run as today's from the day's first minute, by this machine's clock", () => {

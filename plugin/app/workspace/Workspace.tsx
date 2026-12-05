@@ -1,6 +1,9 @@
-// The frame of every page of the plugin: ONE tab strip (Automations, Agents, Souls, Capabilities,
-// Teams, Machines: the ones the setting `pages` shows, Souls and Capabilities with their count as
-// the Desktop's tabs have it) over the page's own content. A tab is a route: a press navigates.
+// The frame of every page of the plugin: its navigation over the page's own content. Where bb's own
+// thread list stays (the default) that is TWO top tabs, Agents and Setup, and under the selected one
+// its sub-navigation (Agents: Running, Automations; Setup: Souls, Capabilities, Teams, Machines).
+// Where the plugin draws the thread list itself it is ONE strip (Automations, Agents, Souls,
+// Capabilities, Teams, Machines). Only what the setting `pages` shows; Souls and Capabilities with
+// their count as the Desktop's tabs have it. A tab is a route: a press navigates.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useBbNavigate } from "@get-bb/plugin-sdk/app";
@@ -11,9 +14,9 @@ import { shown } from "../ui/text";
 import { Button, Loading, Mark, Notice, Page, Tabs } from "../ui";
 import type { TabItem } from "../ui";
 import { Dock } from "../dock/Dock";
-import { useExpert, useTitle } from "../mode";
-import { pageMarkOf, stripNow, tabShown, usePagesShown } from "./pages";
-import type { StripTab } from "./pages";
+import { ownThreadList, useExpert, useTitle } from "../mode";
+import { groupOf, groupPages, GROUPS, pageMarkOf, stripNow, tabShown, usePagesShown } from "./pages";
+import type { GroupId, StripTab } from "./pages";
 
 /** The mark a feature gave its page (Automations: a run failed), on that page's tab. Drawn only while the page is shown. */
 function TabMark({ useMark }: { useMark: () => { label: string } | null }) {
@@ -29,7 +32,7 @@ const PANEL = "oats-workspace-panel";
  * be left nowhere (Left and Right would move one tab and stop). The tab's page that is drawn next
  * puts the focus on its own selected tab.
  */
-let stripHeldFocus = false;
+let stripHeldFocus: false | "tab" | "top" = false;
 onWindowReset(() => {
   stripHeldFocus = false;
 });
@@ -50,45 +53,96 @@ export function Frame({ tab, testId, found, gap = "gap-3", quiet = false, childr
   // The Teams tab is marked while the default team has no address: nothing can be spawned until it has one (the Desktop's dot on that tab).
   const blocked = (useRead("teams", { enabled: counted && pages.has("teams") }).data?.problems ?? []).some((problem) => problem.code === TEAM_UNMAPPED && problem.isDefault);
   const counts: Partial<Record<StripTab, number | undefined>> = { souls, capabilities };
-  const tabs: TabItem<StripTab>[] = stripNow().filter((page) => tabShown(pages, page.path)).map((page) => {
+  // Where bb's own thread list stays: two top tabs (Agents, Setup), and under the selected one its own pages.
+  const two = !ownThreadList();
+  const group = groupOf(tab);
+  const listed: readonly { path: StripTab; title: string }[] = two ? groupPages(pages, group) : stripNow().filter((page) => tabShown(pages, page.path));
+  const teamsMark = blocked ? <Mark label="Teams: the default team has no address yet" /> : null;
+  const tabs: TabItem<StripTab>[] = listed.map((page) => {
     const n = counts[page.path];
-    const useMark = pageMarkOf(page.path);
+    const useMark = two ? null : pageMarkOf(page.path);
     const narrowed = page.path === tab && found !== undefined && n !== undefined && found !== n;
     return {
       id: page.path,
       label: page.title,
       ...(n === undefined || narrowed ? {} : { count: n }),
       ...(narrowed ? { mark: <span data-testid="oats-tab-found" className="font-normal text-muted-foreground">{`${found} of ${n}`}</span> } : {}),
-      ...(page.path === "teams" && blocked ? { mark: <Mark label="Teams: the default team has no address yet" /> } : {}),
+      ...(page.path === "teams" && teamsMark !== null ? { mark: teamsMark } : {}),
       ...(useMark === null ? {} : { mark: <TabMark useMark={useMark} /> }),
     };
   });
+  // A top tab is drawn while one of its pages is shown; it opens the first of them. No count on it: only the mark of
+  // what blocks every spawn, which is under Setup.
+  const tops: (TabItem<GroupId> & { first: StripTab })[] = !two
+    ? []
+    : GROUPS.flatMap((each) => {
+        const first = groupPages(pages, each.id)[0];
+        return first === undefined ? [] : [{ id: each.id, label: each.title, first: first.path, ...(each.id === "setup" && group !== "setup" && teamsMark !== null ? { mark: teamsMark } : {}) }];
+      });
+  const strip = two ? tops.length > 1 : tabs.length > 1;
+  const sub = two && tabs.length > 1;
+  const labelled = two ? (sub ? `${PANEL}-tab-${tab}` : strip ? `${PANEL}-tab-${group}` : undefined) : strip ? `${PANEL}-tab-${tab}` : undefined;
   // At a phone's width the strip scrolls sideways: the page opens with its own tab on screen.
   useEffect(() => {
     document.getElementById(`${PANEL}-tab-${tab}`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [tab, tabs.length]);
   useEffect(() => {
-    if (!stripHeldFocus) return;
+    if (stripHeldFocus === false) return;
+    const held = stripHeldFocus;
     stripHeldFocus = false;
-    document.getElementById(`${PANEL}-tab-${tab}`)?.focus();
-  }, [tab]);
+    document.getElementById(`${PANEL}-tab-${held === "top" ? group : tab}`)?.focus();
+  }, [tab, group]);
+  const heldNow = (): boolean => document.activeElement?.getAttribute("role") === "tab";
   return (
     <Page testId={testId} dock={expert === null ? null : <Dock expert={expert} />}>
-      {/* One tab alone is no strip: the page is that tab. */}
-      {tabs.length > 1 ? (
+      {two ? (
+        <>
+          {/* One top tab alone is no strip, and one page under it no sub-navigation: the page is that one. */}
+          {strip ? (
+            <Tabs
+              look="top"
+              label={title}
+              tabs={tops}
+              value={group}
+              onChange={(id) => {
+                if (id === group) return;
+                stripHeldFocus = heldNow() ? "top" : false;
+                navigate.toPluginPanel(tops.find((top) => top.id === id)!.first);
+              }}
+              panelId={PANEL}
+            />
+          ) : null}
+          {sub ? (
+            <Tabs
+              look="sub"
+              testId="oats-subtabs"
+              label={GROUPS.find((each) => each.id === group)!.title}
+              tabs={tabs}
+              value={tab}
+              onChange={(id) => {
+                if (id === tab) return;
+                stripHeldFocus = heldNow() ? "tab" : false;
+                navigate.toPluginPanel(id);
+              }}
+              panelId={PANEL}
+            />
+          ) : null}
+        </>
+      ) : strip ? (
+        // One tab alone is no strip: the page is that tab.
         <Tabs
           label={title}
           tabs={tabs}
           value={tab}
           onChange={(id) => {
             if (id === tab) return;
-            stripHeldFocus = document.activeElement?.getAttribute("role") === "tab";
+            stripHeldFocus = heldNow() ? "tab" : false;
             navigate.toPluginPanel(id);
           }}
           panelId={PANEL}
         />
       ) : null}
-      <div id={PANEL} role={tabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={tabs.length > 1 ? `${PANEL}-tab-${tab}` : undefined} className={`flex min-w-0 flex-col ${gap}`}>
+      <div id={PANEL} role={labelled === undefined ? undefined : "tabpanel"} aria-labelledby={labelled} className={`flex min-w-0 flex-col ${gap}`}>
         {children}
       </div>
     </Page>

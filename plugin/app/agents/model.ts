@@ -253,7 +253,7 @@ export function figuresOf({ agents, working, needing, longestWait, reports, fail
   const waits = ageWords(longestWait, now);
   const failed = [failedAutomations === 0 ? null : count(failedAutomations, "automation", "automations"), failedAgents === 0 ? null : count(failedAgents, "agent", "agents")].filter(Boolean);
   return [
-    { id: "working", label: "Working", value: working, detail: `of ${count(agents, "agent", "agents")}` },
+    { id: "working", label: "Running", value: working, detail: `of ${count(agents, "agent", "agents")}` },
     { id: "needs", label: needing === 1 ? "Needs you" : "Need you", value: needing, detail: needing === 0 ? "Nothing waits for you" : waits === null ? "Waiting for an answer" : `Longest wait ${waits}` },
     { id: "runs", label: "Runs today", value: reports === null ? null : runsToday, detail: reports === null ? "No run reports" : `${week} in the last 7 days` },
     { id: "failed", label: "Failed", value: failedAgents + failedAutomations, detail: failed.length === 0 ? "Nothing failed" : failed.join(" · ") },

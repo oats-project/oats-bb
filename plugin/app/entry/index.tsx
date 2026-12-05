@@ -1,8 +1,8 @@
 // The plugin's ONE entry in bb's navigation. Its name is the setting `title` (app/mode.ts). It
-// opens the first page the setting `pages` shows, in the strip's order: Agents (the ONE page of the
-// agents and the automations, app/agents/; with the plugin's own thread list, Automations and then
-// the home), then Souls, Capabilities, Teams, Machines. The strip at the top of each page leads to
-// the others, each at its own route.
+// opens the first page the setting `pages` shows: Agents › Running (app/agents/; Agents ›
+// Automations where the agents are not shown), then Souls, Capabilities, Teams, Machines. With the
+// plugin's own thread list: Automations, then the home, then those four. The navigation at the top
+// of each page (app/workspace/Workspace.tsx) leads to the others, each at its own route.
 import type { ComponentType } from "react";
 import type { PluginAppBuilder, PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
 import { AutomationsPage } from "../automations/Page";

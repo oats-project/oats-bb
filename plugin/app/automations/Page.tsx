@@ -192,9 +192,9 @@ export function AutomationsPage({ subPath }: PluginNavPanelProps) {
   const capabilities = useRead("capabilities", { live: false, enabled: sourced }).data?.capabilities;
   const canOpenCapability = useCallback((name: string) => (capabilities ?? []).filter((capability) => capability.id === name).length === 1, [capabilities]);
   const onOpenCapability = useCallback(() => navigate.toPluginPanel("capabilities"), [navigate]);
-  // Where bb's own thread list stays, the lists are on the Agents page (app/agents): this page is one row's own, and its way back leads there.
+  // Where bb's own thread list stays, the list is the Agents page's Automations view (app/agents): this page is one row's own, and its way back leads there.
   const onePage = !ownThreadList();
-  const toList = useCallback((of: AutomationKind) => (onePage ? navigate.toPluginPanel("home") : navigate.toPluginPanel(PATH, { subPath: subPathOf(of) })), [onePage, navigate]);
+  const toList = useCallback((of: AutomationKind) => (onePage ? navigate.toPluginPanel(PATH) : navigate.toPluginPanel(PATH, { subPath: subPathOf(of) })), [onePage, navigate]);
   const onOpen = useCallback((id: string | null) => (id === null ? toList(kind) : navigate.toPluginPanel(PATH, { subPath: subPathOf(kind, id) })), [kind, navigate, toList]);
 
   const descriptions = read.data?.oats?.features.includes("automation-descriptions") ?? false;
@@ -231,7 +231,7 @@ export function AutomationsPage({ subPath }: PluginNavPanelProps) {
 
   return (
     <HereContext.Provider value={here}>
-    <Frame tab={onePage ? "home" : "automations"} testId="oats-automations-page" gap="gap-4">
+    <Frame tab="automations" testId="oats-automations-page" gap="gap-4">
       {acts.dialog}
       <View
         rowActs={acts}

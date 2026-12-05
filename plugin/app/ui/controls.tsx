@@ -25,7 +25,7 @@ export type TabItem<Id extends string> = { id: Id; label: string; count?: number
  * `aria-labelledby` the selected tab's id, which is `<panelId>-tab-<id>`). The strip scrolls
  * sideways rather than cut a tab.
  */
-export function Tabs<Id extends string>({ label, tabs, value, onChange, panelId }: { label: string; tabs: readonly TabItem<Id>[]; value: Id; onChange: (id: Id) => void; panelId: string }) {
+export function Tabs<Id extends string>({ label, tabs, value, onChange, panelId, look = "strip", testId = "oats-tabs" }: { label: string; tabs: readonly TabItem<Id>[]; value: Id; onChange: (id: Id) => void; panelId: string; /** `top`: large quiet words, the selected one with a hairline under it; `sub`: small plain words on one line, under a `top` strip */ look?: "strip" | "top" | "sub"; testId?: string }) {
   const strip = useRef<HTMLDivElement>(null);
   const select = (index: number) => {
     const tab = tabs[index];
@@ -34,7 +34,7 @@ export function Tabs<Id extends string>({ label, tabs, value, onChange, panelId 
     strip.current?.querySelectorAll<HTMLElement>('[role="tab"]')[index]?.focus();
   };
   return (
-    <div ref={strip} role="tablist" aria-label={label} data-testid="oats-tabs" className="flex min-w-0 gap-1 overflow-x-auto border-b border-border">
+    <div ref={strip} role="tablist" aria-label={label} data-testid={testId} data-look={look} className={`flex min-w-0 overflow-x-auto ${look === "top" ? "gap-6 border-b border-border" : look === "sub" ? "-mt-1 gap-5" : "gap-1 border-b border-border"}`}>
       {tabs.map((tab, index) => {
         const selected = tab.id === value;
         return (
@@ -47,7 +47,13 @@ export function Tabs<Id extends string>({ label, tabs, value, onChange, panelId 
             aria-controls={panelId}
             tabIndex={selected ? 0 : -1}
             data-testid={`oats-tab-${tab.id}`}
-            className={`${TARGET} inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 text-sm md:px-3 ${selected ? "border-foreground font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            className={
+              look === "top"
+                ? `${TARGET} inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b pb-1 text-xl font-normal tracking-tight md:min-h-10 ${selected ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`
+                : look === "sub"
+                  ? `${TARGET} inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm ${selected ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`
+                  : `${TARGET} inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 text-sm md:px-3 ${selected ? "border-foreground font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`
+            }
             onClick={() => onChange(tab.id)}
             onKeyDown={(event) => {
               const next = step(event, index, tabs.length, ACROSS);

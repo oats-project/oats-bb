@@ -1,5 +1,5 @@
 // What a row of the sample opens: the sample's own view of an agent (its messages), of an
-// automation (what it does, when, for whom, and its runs) and of a run (its transcript). On a
+// automation (what it does, when, its owner, and its runs) and of a run (its transcript). On a
 // deployment these are bb's thread and the automation's own page; a sample has neither, so the
 // page draws them itself, in its own look: a back link, a title, one line of facts, then hairline
 // rows. Nothing here acts: what would change something is drawn, and off.
@@ -15,7 +15,8 @@ import { shown } from "../ui/text";
 import { agentName } from "../ui/words";
 import { labelOf, reportTone, RESULT, whenWords } from "./model";
 import type { AutomationLine } from "./model";
-import { LABEL, Mark, NAME_BUTTON, Part, ROW, RUN_NOW, SECOND, SMALL, TURN_OFF, TURN_ON } from "./Page";
+import { ownerSays } from "../ui/owner";
+import { AUTOMATIONS, LABEL, Mark, NAME_BUTTON, Part, ROW, RUN_NOW, RUNNING, SECOND, SMALL, TURN_OFF, TURN_ON } from "./Page";
 import { SAMPLE_NO_ACTS } from "./sample";
 import type { Said, Sample } from "./sample";
 import { useSampleOpen } from "./sample-mode";
@@ -94,9 +95,9 @@ const NoActs = () => (
     {SAMPLE_NO_ACTS}
   </p>
 );
-const Missing = ({ line, onBack }: { line: string; onBack(): void }) => (
+const Missing = ({ line, back, onBack }: { line: string; back: string; onBack(): void }) => (
   <>
-    <Top line={line} back="Agents" onBack={onBack} title="Not in the sample" facts={[]} mark={null} />
+    <Top line={line} back={back} onBack={onBack} title="Not in the sample" facts={[]} mark={null} />
     <Empty>The sample has nothing by that name.</Empty>
   </>
 );
@@ -126,21 +127,24 @@ function RunLine({ report, now }: { report: RunReport; now: number }) {
 }
 
 /** The sample's view of what a row opened. */
-export function SampleView({ route, data, oats, lines, now, line, onBack }: { route: SampleRoute; data: Sample; oats: Ready; lines: readonly AutomationLine[]; now: number; /** the sample's line ("Sample data") */ line: string; onBack(): void }) {
+export function SampleView({ route, data, oats, lines, now, line, onBack: backTo }: { route: SampleRoute; data: Sample; oats: Ready; lines: readonly AutomationLine[]; now: number; /** the sample's line ("Sample data") */ line: string; /** the way back: the route of the view the row was opened from */ onBack(to: "home" | "automations"): void }) {
   const open = useSampleOpen();
+  // An agent's messages are under Running; an automation's page and a run's transcript under Automations.
+  const back = route.kind === "agent" ? RUNNING : AUTOMATIONS;
+  const onBack = () => backTo(route.kind === "agent" ? "home" : "automations");
   if (route.kind === "agent") {
     const entry: Entry | undefined = board(oats.view, now).all.find((each) => each.agent.instance === route.id);
-    if (entry === undefined) return <Missing line={line} onBack={onBack} />;
+    if (entry === undefined) return <Missing line={line} back={back} onBack={onBack} />;
     const report = newestFirst(data.runs).find((each) => each.instance === route.id) ?? null;
     return (
       <div data-testid="oats-sample-agent" data-instance={route.id} className="flex min-w-0 flex-col gap-6">
         <Top
           line={line}
-          back="Agents"
+          back={back}
           onBack={onBack}
           title={agentName(route.id)}
           mark={null}
-          facts={[entry.status.word, labelOf(entry.agent.soul), report?.owner == null ? null : `for ${report.owner}`, whenWords(entry.agent.startedAt, now) === null ? null : `started ${whenWords(entry.agent.startedAt, now)!.replace(/^[A-Z]/, (letter) => letter.toLowerCase())}`]}
+          facts={[entry.status.word, labelOf(entry.agent.soul), report?.owner == null ? null : ownerSays(report.owner), whenWords(entry.agent.startedAt, now) === null ? null : `started ${whenWords(entry.agent.startedAt, now)!.replace(/^[A-Z]/, (letter) => letter.toLowerCase())}`]}
         />
         <Part title="Messages" n={data.messagesOf(route.id).length} testId="oats-sample-conversation">
           <Messages messages={data.messagesOf(route.id)} now={now} />
@@ -151,11 +155,11 @@ export function SampleView({ route, data, oats, lines, now, line, onBack }: { ro
   }
   if (route.kind === "automation") {
     const found = lines.find((each) => each.row.name === route.id);
-    if (found === undefined) return <Missing line={line} onBack={onBack} />;
+    if (found === undefined) return <Missing line={line} back={back} onBack={onBack} />;
     const runs = newestFirst(data.runs.filter((each) => reportIsOf(each, found.row)));
     return (
       <div data-testid="oats-sample-automation" data-id={route.id} className="flex min-w-0 flex-col gap-6">
-        <Top line={line} back="Agents" onBack={onBack} title={found.label} mark={<Mark tone={found.tone} at="" />} facts={[found.when, found.who === null ? null : `for ${found.who}`, labelOf(found.row.soul?.name ?? null), found.last]} />
+        <Top line={line} back={back} onBack={onBack} title={found.label} mark={<Mark tone={found.tone} at="" />} facts={[found.when, found.who === null ? null : ownerSays(found.who), labelOf(found.row.soul?.name ?? null), found.last]} />
         {found.row.description === null ? null : <p className="m-0 break-words text-foreground">{shown(found.reason ?? found.row.description)}</p>}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button data-testid="oats-sample-run-now" disabled>
@@ -181,7 +185,7 @@ export function SampleView({ route, data, oats, lines, now, line, onBack }: { ro
     );
   }
   const run = data.runOf(route.id);
-  if (run === null) return <Missing line={line} onBack={onBack} />;
+  if (run === null) return <Missing line={line} back={back} onBack={onBack} />;
   const state = reportState(run.report);
   const of = run.automation;
   const by = run.report.instance;
@@ -189,11 +193,11 @@ export function SampleView({ route, data, oats, lines, now, line, onBack }: { ro
     <div data-testid="oats-sample-run-view" data-run={route.id} className="flex min-w-0 flex-col gap-6">
       <Top
         line={line}
-        back={of === null || open === null ? "Agents" : labelOf(of)}
+        back={of === null || open === null ? back : labelOf(of)}
         onBack={of === null || open === null ? onBack : () => open.automation(of)}
         title={of === null ? `${labelOf(by) || "A run"}, started by hand` : labelOf(of)}
         mark={<Mark tone={reportTone(state)} at="" />}
-        facts={[RESULT[state], whenWords(run.report.startedAt, now), run.report.owner === null ? null : `for ${run.report.owner}`, by === null ? null : `by ${labelOf(by)}`]}
+        facts={[RESULT[state], whenWords(run.report.startedAt, now), run.report.owner === null ? null : ownerSays(run.report.owner), by === null ? null : `by ${labelOf(by)}`]}
       />
       <Part title="Messages" n={run.messages.length} testId="oats-sample-conversation">
         <Messages messages={run.messages} now={now} />

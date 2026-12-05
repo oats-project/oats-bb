@@ -4,6 +4,7 @@
 
 ### The plugin
 
+- **Tabs and the dock by the keyboard.** The selected sub-tab is underlined like the selected top tab; an unselected tab of either level takes that look under the pointer or the keyboard. Alt+J puts the cursor in the dock.
 - **The plugin is quiet by default.** It no longer takes bb's sidebar, and it adds nothing to a thread that is no OATS agent's.
   - bb's own thread list stays. The plugin's thread list (the agents as a tree) is now behind the new setting `threadList`, off by default.
   - bb's navigation has ONE entry of the plugin. It opens Agents, and one tab strip at the top of every page leads to the rest: Agents, Souls, Capabilities, Teams, Machines.

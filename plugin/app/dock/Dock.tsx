@@ -4,7 +4,7 @@
 // new one is started with the text as its task. The dock says the expert's state as a dot, what
 // it waits for where it waits for the person, and opens its thread. Drawn where bb's own thread
 // list stays (app/mode.ts `useExpert`): no expert set, no dock.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useBbNavigate, useRpc, useSdk } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "../../contract";
 import { labelOf } from "../agents/model";
@@ -21,6 +21,10 @@ import { agentName } from "../ui/words";
 export const SENT = "Sent";
 export const started = (name: string): string => `Started ${name}`;
 export const NOT_SENT = "Not sent";
+/** The chord that puts the cursor in the dock from any page of the plugin; again, on an empty dock, it lets go. */
+export const SHORTCUT = "Alt+J";
+export const isShortcut = (event: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; code?: string; key: string }): boolean =>
+  event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && (event.code === "KeyJ" || event.key.toLowerCase() === "j");
 export const placeholder = (name: string): string => `Ask ${name}`;
 
 /** Whether an agent's soul is the expert's: the soul's key as the setting gives it, or its last part (a package soul's own name). */
@@ -41,6 +45,21 @@ export function Dock({ expert }: { expert: { soul: string; name: string } }) {
   const navigate = useBbNavigate();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // `code` first: on a Mac, Alt+J types a character of its own, so `key` is not "j" there.
+    const onKey = (event: KeyboardEvent) => {
+      if (!isShortcut(event)) return;
+      const field = input.current;
+      if (field === null) return;
+      event.preventDefault();
+      if (document.activeElement === field && field.value === "") field.blur();
+      else field.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const [said, setSaid] = useState<{ words: string; failed: boolean; why?: string } | null>(null);
   const name = expert.name !== "" ? expert.name : labelOf(expert.soul.split("/").pop());
   const ready = oats.phase === "ready" ? oats : null;
@@ -98,6 +117,10 @@ export function Dock({ expert }: { expert: { soul: string; name: string } }) {
             </span>
           )}
           <input
+            ref={input}
+            aria-keyshortcuts={SHORTCUT}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             data-testid="oats-dock-text"
             type="text"
             value={text}
@@ -107,6 +130,11 @@ export function Dock({ expert }: { expert: { soul: string; name: string } }) {
             className="min-h-11 min-w-0 flex-1 rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground placeholder:text-muted-foreground md:min-h-8"
             onChange={(event) => setText(event.target.value)}
           />
+          {focused || text !== "" ? null : (
+            <kbd data-testid="oats-dock-keys" aria-hidden="true" className="hidden shrink-0 font-sans text-xs text-muted-foreground md:inline">
+              Alt J
+            </kbd>
+          )}
           {said === null ? null : (
             <span data-testid="oats-dock-said" role="status" title={said.why === undefined ? undefined : shown(said.why)} className={`shrink-0 text-xs ${said.failed ? "text-destructive" : "text-muted-foreground"}`}>
               {said.words}

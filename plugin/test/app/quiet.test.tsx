@@ -173,3 +173,20 @@ test("while OATS cannot be read, a thread's header says nothing of it", async ()
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(row.container.querySelector('[data-testid="oats-identity-row"]')).toBeNull();
 });
+
+test("the selected item of each level is underlined, and an unselected one takes the same look under the pointer or the keyboard", async () => {
+  const app = await loadApp();
+  const entry = app.navPanels.find((panel) => panel.id === "oats")!;
+  const slot = renderSlot<{ subPath: string }, Contract>(entry, { subPath: "" }, { rpc: handlers(), sidebarThreads: sidebarThreads() });
+  await slot.findByTestId("oats-subtabs");
+  for (const strip of ["oats-tabs", "oats-subtabs"]) {
+    const tabs = Array.from(slot.getByTestId(strip).querySelectorAll('[role="tab"]'));
+    expect(tabs.length).toBeGreaterThan(1);
+    for (const tab of tabs) {
+      const classes = tab.className.split(" ");
+      expect(classes).toContain("border-b");
+      if (tab.getAttribute("aria-selected") === "true") expect(classes).toEqual(expect.arrayContaining(["border-foreground", "text-foreground"]));
+      else expect(classes).toEqual(expect.arrayContaining(["border-transparent", "hover:text-foreground", "hover:border-muted-foreground", "focus-visible:text-foreground", "focus-visible:border-muted-foreground"]));
+    }
+  }
+});

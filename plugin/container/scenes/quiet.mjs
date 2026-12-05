@@ -198,6 +198,9 @@ export default [
       const souls = await page.until(`${visible(testId("oats-souls-page"))} && ${navIs("Setup", "Souls")}`, 60);
       check(Boolean(souls), `${at} a press on Setup goes to the souls: Setup selected, and under it Souls, Capabilities, Teams, Machines`, await page.evaluate(`JSON.stringify([location.pathname, ${NAV}])`));
       await page.until(`document.querySelector(${q("oats-soul-row")}) !== null || document.querySelector(${q("oats-souls-page")}).innerText.length > 200`, 30);
+      // The selected item of each level is underlined: a drawn hairline under it, and none under the others at rest.
+      const lines = JSON.parse(await page.evaluate(`JSON.stringify(["oats-tabs", "oats-subtabs"].map((strip) => [...document.querySelectorAll('[data-testid="' + strip + '"] [role="tab"]')].map((tab) => { const style = getComputedStyle(tab); return [tab.getAttribute("aria-selected"), parseFloat(style.borderBottomWidth) > 0 && !/, 0\\)$|transparent/.test(style.borderBottomColor)]; })))`));
+      check(lines.every((strip) => strip.length > 1 && strip.every(([selected, drawn]) => (selected === "true") === drawn)), `${at} the selected top tab and the selected sub-tab are underlined, the others are not`, JSON.stringify(lines));
       await page.shot(`quiet-${viewport.name}-setup`, { targets: true });
       await page.evaluate(`document.querySelector(${q("oats-tab-machines")}).click()`);
       const machines = await page.until(`${visible(testId("oats-machines-page"))} && ${navIs("Setup", "Machines")}`, 60);

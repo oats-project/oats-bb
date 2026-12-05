@@ -74,7 +74,7 @@ agents, their homes, identities and mail are OATS's and aweb's.
   thread, an automation's own page, a run's agent. With the setting `sample` on, the page shows sample data (the workspace's own if
   its capability answers `oats <namespace> sample --json`, else a built-in one): its rows open
   sample views, and nothing on it acts.
-- **The dock** (the setting `expert`): one row at the bottom of the pages. Writing there sends to
+- **The dock** (the setting `expert`): one row at the bottom of the pages. Alt+J puts the cursor in it. Writing there sends to
   the newest agent of the expert's soul, or starts one with the text as its task; **Open** leads
   to its thread, where its answer is.
 - bb's own thread list: each agent is a bb thread in it. Only where the plugin's setting

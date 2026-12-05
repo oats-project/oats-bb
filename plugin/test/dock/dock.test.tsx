@@ -98,3 +98,33 @@ test("a send that fails says so in two words, keeps the text, and gives the reas
   expect(slot.getByTestId("oats-dock-said").getAttribute("title")).toContain("not ready");
   expect((slot.getByTestId("oats-dock-text") as HTMLInputElement).value).toBe("Hello");
 });
+
+test("Alt+J puts the cursor in the dock from anywhere on the page, and on an empty dock lets go again; the dock says the chord while it is at rest", async () => {
+  const slot = await page({ settings: { expert: working().soul } });
+  const field = (await slot.findByTestId("oats-dock-text")) as HTMLInputElement;
+  await waitFor(() => expect(field.disabled).toBe(false));
+  expect(field.getAttribute("aria-keyshortcuts")).toBe("Alt+J");
+  expect(slot.getByTestId("oats-dock-keys").textContent).toBe("Alt J");
+  // A plain j, or the chord with another modifier, is not it.
+  fireEvent.keyDown(document.body, { key: "j", code: "KeyJ" });
+  fireEvent.keyDown(document.body, { key: "j", code: "KeyJ", altKey: true, ctrlKey: true });
+  expect(document.activeElement).not.toBe(field);
+  // From another control of the page (a Mac types "∆" for Alt+J: the key's place counts).
+  slot.getByTestId("oats-tab-setup").focus();
+  expect(fireEvent.keyDown(document.activeElement!, { key: "∆", code: "KeyJ", altKey: true })).toBe(false);
+  expect(document.activeElement).toBe(field);
+  await waitFor(() => expect(slot.queryByTestId("oats-dock-keys")).toBeNull());
+  // With words in it the chord keeps the cursor there; empty, it lets go.
+  fireEvent.change(field, { target: { value: "hello" } });
+  fireEvent.keyDown(field, { key: "j", code: "KeyJ", altKey: true });
+  expect(document.activeElement).toBe(field);
+  fireEvent.change(field, { target: { value: "" } });
+  fireEvent.keyDown(field, { key: "j", code: "KeyJ", altKey: true });
+  expect(document.activeElement).not.toBe(field);
+});
+
+test("with no expert set, Alt+J does nothing", async () => {
+  const slot = await page();
+  await slot.findByTestId("oats-agents-page");
+  expect(fireEvent.keyDown(document.body, { key: "j", code: "KeyJ", altKey: true })).toBe(true);
+});

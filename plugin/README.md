@@ -745,6 +745,9 @@ waits for the person, its question is one line over the field. A send that fails
 keeps the text, and gives the reason as its title. The name is the setting `expertName`, else the
 soul's name in words.
 
+**Alt+J**, from any page of the plugin, puts the cursor in the dock; pressed again on an empty dock it
+lets go. The dock shows "Alt J" while it is at rest.
+
 What the dock does not do: it shows no answer of the expert (the answer is in its thread, one press
 away), and it does not answer a board question in place (the Agents page's Needs you does). It is
 drawn only where bb's own thread list stays. The code is `app/dock/Dock.tsx`, tested in

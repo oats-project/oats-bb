@@ -9,6 +9,7 @@ export const handlers = (core: HostCore): Handlers<typeof host> => ({
   triggerList: (base, context) => core.run(base, context, (oats) => oats.triggerList(context.signal)),
   triggerStatus: ({ id, source, ...base }, context) => core.run(base, context, (oats) => oats.triggerStatus(id, source, context.signal)),
   runReports: ({ namespace, ...base }, context) => core.run(base, context, (oats) => oats.runReports(namespace, context.signal)),
+  sampleData: ({ namespace, ...base }, context) => core.run(base, context, (oats) => oats.sampleData(namespace, context.signal)),
 
   automationEnable: ({ kind, id, enabled, ...base }, context) => core.run(base, context, (oats) => oats.automationEnable(kind, id, enabled, context.signal)),
   scheduleRun: ({ id, ...base }, context) => core.run(base, context, (oats) => oats.scheduleRun(id, context.signal)),

@@ -7,8 +7,8 @@
 // an agent's: it is made a display line here, on the machine, before it leaves it. What the page
 // does not draw (a run's events, its task, its home, …) is not read and never forwarded.
 import { z } from "zod";
-import { isReportsNamespace, REPORTS_API, REPORTS_LIMIT, SCHEDULE_ID } from "../contract/automations.js";
-import type { RunReport, RunReports } from "../contract/automations.js";
+import { isReportsNamespace, REPORTS_API, REPORTS_LIMIT, SAMPLE_API, sampleSpec, SCHEDULE_ID } from "../contract/automations.js";
+import type { RunReport, RunReports, SampleSpec } from "../contract/automations.js";
 import { newestFirst } from "../model/automations.js";
 import { displayLine } from "../model/text.js";
 import { record, text, type Json } from "./automations-read.js";
@@ -79,7 +79,37 @@ export function parseRunReports(document: unknown, namespace: string): Result<Ru
   return ok({ runs: newestFirst(runs).slice(0, REPORTS_LIMIT) });
 }
 
-/** The read's command. */
+export function sampleArgv(namespace: string): Result<string[]> {
+  const checked = checkReportsNamespace(namespace);
+  return checked.ok ? ok([checked.value, "sample", "--json"]) : checked;
+}
+
+const sampled = z.looseObject({ ok: z.literal(true), sampleApi: z.literal(SAMPLE_API), sample: z.unknown() });
+/** Every text of a sample as one display line, as a report's texts are: it is a file's, written by whoever wrote the capability. */
+const lines = <T,>(value: T): T => {
+  if (typeof value === "string") return (displayLine(value) ?? "") as T;
+  if (Array.isArray(value)) return value.map(lines) as T;
+  if (record(value)) return Object.fromEntries(Object.entries(value).map(([key, each]) => [key, key === "name" || key === "role" || key === "agent" || key === "cron" || key === "kind" || key === "outcome" || key === "state" ? each : lines(each)])) as T;
+  return value;
+};
+
+/**
+ * The capability's answer as the sample the page draws. All or nothing: an answer that is not
+ * version 1's, or a sample that is not the contract's shape (a name out of its grammar, a text too
+ * long, too many of something, a field it does not know), is OATS_BAD_ANSWER, and nothing of it is drawn.
+ */
+export function parseSample(document: unknown, namespace: string): Result<{ sample: SampleSpec }> {
+  const parsed = shaped(sampled, document, `oats ${namespace} sample`);
+  if (!parsed.ok) return parsed;
+  const sample = shaped(sampleSpec, parsed.value.sample, `oats ${namespace} sample`);
+  if (!sample.ok) return sample;
+  // A text that the display filter empties (or withholds) stays a text: the shape was checked before it.
+  const shownSample = sampleSpec.safeParse(lines(sample.value));
+  return shownSample.success ? ok({ sample: shownSample.data }) : err(codes.badAnswer, `oats ${namespace} sample: a text of the sample cannot be shown`);
+}
+
+/** The reads' commands. */
 export const verbs = (oats: Runner) => ({
+  sampleData: (namespace: string, signal?: AbortSignal): Promise<Result<{ sample: SampleSpec }>> => oats.run(sampleArgv(namespace), (document) => parseSample(document, namespace), oats.timeouts.read, signal),
   runReports: (namespace: string, signal?: AbortSignal): Promise<Result<RunReports>> => oats.run(runReportsArgv(namespace), (document) => parseRunReports(document, namespace), oats.timeouts.read, signal),
 });

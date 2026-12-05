@@ -190,12 +190,12 @@ export function createCore(bb: BbPluginApi) {
       description: "The name the dock shows for the expert. Empty: the soul's name in words.",
       default: "",
     },
-    // Read by the app alone (app/agents): the Agents page draws built-in sample data, and reads no machine.
+    // Read by the app (app/agents): the Agents page draws sample data. Its one read is the workspace's own sample (server/automations.ts `automationsSample`).
     sample: {
       type: "boolean",
       label: "Sample data",
       description:
-        "On: the Agents page shows built-in sample data (14 agents, 24 automations, 30 runs) under the line \"Sample data\", to judge how the page reads; nothing on it acts, and it reads nothing from the machine. Off (the default): the deployment.",
+        "On: the Agents page shows sample data under a line that says so, to judge how the page reads: the workspace's own where the \"Run reports\" setting names a capability that has one, else a built-in one (14 agents, 24 automations, 47 runs). Its rows open sample views; nothing on it acts. Off (the default): the deployment.",
       default: false,
     },
     // Read by Automations alone (server/automations.ts). It changes nothing of where OATS is read: a change of it makes no other roster.

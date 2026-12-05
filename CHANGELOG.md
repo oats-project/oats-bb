@@ -14,7 +14,15 @@
   - With `threadList` on, the sidebar, the tab on every thread and the notices on every thread are as they were in 0.8.0.
 
 - **The dock: write to one expert from every page.** The setting `expert` names a soul; the plugin's pages then have one row at the bottom ("Ask <name>", Send, Open). It writes to the newest agent of that soul, or starts one with the text as its task. `expertName` names it. Off by default.
-- **Sample data for the Agents page.** The setting `sample` draws a built-in sample (14 agents, 24 automations, 30 runs) under the line "Sample data", to judge how a fuller page reads. Nothing on it acts.
+- **The Agents page is redesigned: figures, two lists, and every row opens.**
+  - It starts with four figures: Working, Need you, Runs today, Failed. Each is a number over one line of what it counts. They replace the line "3 agents work · 1 needs you · 2 problems".
+  - **There is no Problems section.** What is not right is said on the row it is about: an agent in the Agents list ("Lost: its session ended and nobody stopped it"), an automation in the Automations list ("Does not run: this machine does not trust it yet", "Last run failed: …"). A scheduler that is off is one line over the automations.
+  - **Agents is one list**: the ones in trouble, who works, who is at rest. Working and Idle are no longer sections. Needs you stays on top and holds only what a person must answer.
+  - **A press anywhere on a row opens it**: an agent's thread (or its page), an automation's own page, the thread of a run's agent. The row's name is the same link for the keyboard.
+  - **No "⋯" menu and no "Open" button.** An automation's acts are plain buttons on its row: Run now, Turn off or Turn on. An agent in trouble has Start… where a message cannot carry it on.
+  - **An automation's row shows its last runs**: up to 6 small dots, oldest first, then when the newest was and how it ended. Recent runs is open (the newest 6, then "Show all N").
+- **Sample data can be the workspace's own, and its rows open.** With `sample` on and `reports` naming a capability, the page asks it for a sample (`oats <namespace> sample --json`, a new contract: README "Sample data") and falls back to the built-in one. On a sample, an agent's row opens its messages, an automation's row its page with its runs, a run's row its transcript; every act is off.
+- **Sample data for the Agents page.** The setting `sample` draws a built-in sample (14 agents, 24 automations, 47 runs) under the line "Sample data", to judge how a fuller page reads. Nothing on it acts.
 - **The Agents page is shorter.** Needs you is hairline rows with **Answer** opening the answer in place. Automations shows what failed, needs you or runs, then up to 6 in all, then "Show all N". Recent runs and Idle are folded to their heading. An automation that is off and could not run here says why ("Off · this machine does not trust it yet").
 - **Agents: one page of the agents and the automations.** Where bb's own thread list stays (the default), the plugin's first page is Agents, and there is no Automations tab.
   - It starts with one line: "3 agents work · 1 needs you · 2 problems".

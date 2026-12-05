@@ -58,15 +58,18 @@ agents, their homes, identities and mail are OATS's and aweb's.
   it otherwise; bb's badge on it counts the agents that wait). It opens **Agents**, ONE page of the
   agents and the automations together; the tab strip at the top of every page leads to the rest:
   Agents, Souls, Capabilities, Teams, Machines. There is no Automations tab.
-- The Agents page, top to bottom: one line that counts ("3 agents work · 1 needs you · 2 problems"),
-  **Needs you** (answer in the card), **Working**, **Problems** (one sentence and one act each: a
-  scheduler that is off, an agent that was lost, an automation that cannot run on this machine, a
-  run that failed), **Automations** (schedules and triggers in one list; a row's name opens the
-  automation's own page, its menu has Open, Run now, Turn on / Turn off), **Recent runs** (where
-  the setting `reports` is set) and **Idle**. A long list shows its first rows and "Show all N".
-  **Recent runs** and **Idle** are folded to their heading: press it to open. **Answer** on a
-  Needs you row opens the answer in place. With the setting `sample` on, the page shows sample
-  data and nothing on it acts.
+- The Agents page, top to bottom: four figures (**Working**, **Need you**, **Runs today**,
+  **Failed**), **Needs you** (only what a person must answer; **Answer** opens the answer in
+  place), **Agents** (one list: the ones in trouble first, each saying what happened on its own
+  row, with **Start…** where that is the way on; then who works, then who is at rest),
+  **Automations** (schedules and triggers in one list; a row shows its last runs as small dots and
+  says what is not right under its name; its acts are the words **Run now** and **Turn off** /
+  **Turn on** at the row's end) and **Recent runs** (where the setting `reports` is set).
+  There is no Problems section and no "⋯" menu. **A press anywhere on a row opens it**: an agent's
+  thread, an automation's own page, a run's agent. A long list shows its first rows and
+  "Show all N". With the setting `sample` on, the page shows sample data (the workspace's own if
+  its capability answers `oats <namespace> sample --json`, else a built-in one): its rows open
+  sample views, and nothing on it acts.
 - **The dock** (the setting `expert`): one row at the bottom of the pages. Writing there sends to
   the newest agent of the expert's soul, or starts one with the text as its task; **Open** leads
   to its thread, where its answer is.

@@ -230,6 +230,75 @@ export const runReport = z.object({
 /** The answer of `oats <namespace> runs`: newest started first. */
 export const runReports = z.object({ runs: z.array(runReport) });
 
+// ---- a workspace's own sample (version 1): what the Agents page draws under the setting `sample` ----
+// The plugin has a built-in sample (app/agents/sample.ts) that is about no company. A workspace can
+// supply its own: the capability the setting `reports` names answers `oats <namespace> sample --json`
+// with `{ok: true, sampleApi: 1, sample: {...}}` in the shape below (README "Sample data"). It is
+// a description, read and drawn: names, plain texts and ages in minutes. Nothing of it is run, no
+// path and no id of it reaches a process, and an answer that is not this shape is not drawn at all
+// (the built-in sample is). Bounded: so many agents, automations, runs and messages, texts so long.
+
+/** The version of the sample this plugin reads (`sampleApi`). */
+export const SAMPLE_API = 1;
+/** A name of the sample (an agent, an automation, a role): lower-case words joined by hyphens; the page says it as words. */
+export const SAMPLE_NAME = /^[a-z][a-z0-9-]{0,60}$/;
+const sampleName = z.string().regex(SAMPLE_NAME);
+const sampleText = z.string().min(1).max(400);
+/** Minutes before now: at most a year. */
+const sampleAgo = z.number().int().min(0).max(60 * 24 * 366);
+/** One message of a sample conversation: the task an agent was given, a note of its work, a question it asks, a person's answer, its result. */
+export const sampleMessage = z.object({ kind: z.enum(["task", "note", "question", "answer", "result"]), minutesAgo: sampleAgo, text: sampleText }).strict();
+const sampleMessages = z.array(sampleMessage).max(12);
+export const sampleOutcome = z.enum(["ok", "failed", "blocked", "waiting", "running", "unreported"]);
+export const sampleAgent = z
+  .object({
+    name: sampleName,
+    role: sampleName,
+    state: z.enum(["needs-you", "working", "idle", "stopped", "lost", "failed"]),
+    startedMinutesAgo: sampleAgo,
+    /** what it asks a person, and since when it waits */
+    asks: z.object({ text: sampleText, minutesAgo: sampleAgo }).strict().nullable(),
+    messages: sampleMessages,
+  })
+  .strict();
+export const sampleRun = z
+  .object({
+    outcome: sampleOutcome,
+    minutesAgo: sampleAgo,
+    /** what the run said at its end; for a run that waits, what it asks */
+    summary: sampleText.nullable(),
+    /** the sample agent that ran it, by its name */
+    agent: sampleName.nullable(),
+    messages: sampleMessages,
+  })
+  .strict();
+export const sampleAutomation = z
+  .object({
+    name: sampleName,
+    what: sampleText,
+    /** a schedule's five cron fields; null for a trigger */
+    cron: z.string().regex(/^[0-9*\/,-]+( [0-9*\/,-]+){4}$/).max(60).nullable(),
+    /** a trigger's pull request events; empty for a schedule */
+    events: z.array(z.enum(["opened", "ready_for_review", "synchronize", "reopened", "labeled", "closed"])).max(4),
+    role: sampleName,
+    /** the person its runs are for */
+    for: z.string().min(1).max(60).nullable(),
+    off: z.boolean(),
+    /** this machine would not run it (it does not trust it yet) */
+    untrusted: z.boolean(),
+    /** its runs, newest first */
+    runs: z.array(sampleRun).max(12),
+  })
+  .strict();
+/** A run a person started by hand: no automation is named. */
+export const sampleHandRun = z.object({ agent: sampleName, for: z.string().min(1).max(60).nullable(), outcome: sampleOutcome, minutesAgo: sampleAgo, summary: sampleText.nullable(), messages: sampleMessages }).strict();
+export const sampleSpec = z.object({ agents: z.array(sampleAgent).max(40), automations: z.array(sampleAutomation).max(60), runs: z.array(sampleHandRun).max(40) }).strict();
+export type SampleSpec = z.infer<typeof sampleSpec>;
+export type SampleMessage = z.infer<typeof sampleMessage>;
+export type SampleOutcome = z.infer<typeof sampleOutcome>;
+/** The workspace's sample as a client gets it: the sample; why it could not be read; or null while the setting `reports` names no capability. */
+export const sampleAnswer = z.union([z.object({ ok: z.literal(true), sample: sampleSpec }), z.object({ ok: z.literal(false), code: z.string(), message: z.string() })]).nullable();
+
 export type AutomationKind = z.infer<typeof automationKind>;
 export type RunReportOutcome = z.infer<typeof runReportOutcome>;
 export type RunReport = z.infer<typeof runReport>;
@@ -354,6 +423,12 @@ export const rpc = defineRpcContract({
   },
   /** One trigger's recorded state. The id must be a trigger of the current list. */
   triggerStatus: { input: z.object({ id: z.string().regex(TRIGGER_ID) }).strict(), output: triggerStatus },
+  /**
+   * The workspace's own sample for the Agents page (the setting `sample`), of the capability the setting `reports` names:
+   * null while that setting is empty. A capability without the command, or an answer that is not the sample's shape, is
+   * `ok: false`: the page then draws its built-in sample.
+   */
+  automationsSample: { input: z.null(), output: sampleAnswer },
 
   // ---- the acts on a row of the current list; an id it does not name starts no process ----
   /** On or off on the machine: a local item's own switch, a workspace item's entry in this host's opt-outs. */
@@ -389,6 +464,8 @@ export const host = defineRpcContract({
   },
   /** `oats <namespace> runs --json --limit 200`: the namespace is the setting `reports`, held to its rule here and again before the argv. */
   runReports: { experimental_retryable: true, input: z.object({ ...hostBase, namespace: z.string().regex(REPORTS_NAMESPACE) }).strict(), output: answer(runReports) },
+  /** `oats <namespace> sample --json`: the same namespace, under the same rule. */
+  sampleData: { experimental_retryable: true, input: z.object({ ...hostBase, namespace: z.string().regex(REPORTS_NAMESPACE) }).strict(), output: answer(z.object({ sample: sampleSpec })) },
   // The acts: never retried by bb. `id` is the qualified id the list named.
   automationEnable: { input: z.object({ ...hostBase, kind: automationKind, id: automationId, enabled: z.boolean() }).strict(), output: answer(z.object({ row: automationRow })) },
   scheduleRun: { input: hostAutomation, output: answer(scheduleRunReceipt) },

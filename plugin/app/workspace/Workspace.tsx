@@ -37,7 +37,7 @@ onWindowReset(() => {
 /** The kernel's code for a team that has no id on the messaging provider yet (`oats teams`' problems). */
 export const TEAM_UNMAPPED = "team-unmapped";
 
-export function Frame({ tab, testId, found, gap = "gap-3", quiet = false, children }: { tab: StripTab; /** the page's own test id (`oats-souls-page`, …) */ testId: string; /** how many rows the tab shows now, where a search narrows it: its count then reads "N of M" */ found?: number; /** the space between the page's own blocks */ gap?: "gap-3" | "gap-4"; /** true: the strip makes no read of its own (the Agents page's sample: nothing is read from the machine) */ quiet?: boolean; children: ReactNode }) {
+export function Frame({ tab, testId, found, gap = "gap-3", quiet = false, children }: { tab: StripTab; /** the page's own test id (`oats-souls-page`, …) */ testId: string; /** how many rows the tab shows now, where a search narrows it: its count then reads "N of M" */ found?: number; /** the space between the page's own blocks */ gap?: "gap-3" | "gap-4" | "gap-8"; /** true: the strip makes no read of its own (the Agents page's sample: nothing is read from the machine) */ quiet?: boolean; children: ReactNode }) {
   const navigate = useBbNavigate();
   const title = useTitle();
   const expert = useExpert();

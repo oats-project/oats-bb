@@ -138,6 +138,11 @@ by hand to the contract of `plugin/README.md` "Run reports" (version 1): the doc
 no envelope. No capability of the recording's workspace keeps such reports. The fake answers them
 for any namespace (`verbs.json`: `<ns> runs`).
 
+`sample.json` is written the same way: what such a capability prints for
+`oats <namespace> sample --json` (README "Sample data", version 1), about no company; the fake
+answers it for any namespace (`<ns> sample`). It holds one key the contract does not name
+(`generatedAt`, beside `sample`), which the plugin must ignore.
+
 `reports-runs.json` is not in order of time, and holds keys the contract does not name (`events`,
 `task`, `host`, `home`, `soul`, `slack`, `problems`, `generatedAt`), which the plugin must ignore.
 Its runs are of the rows of `schedule-list.json` and `trigger-list.json`, two hours or less before

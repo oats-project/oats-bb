@@ -55,7 +55,7 @@ empty and Spawn shows the kernel's refusal (`E_BAD_ARGS: --backend must be tmux`
 | `reports` | `""` | The command namespace of a capability that keeps **run reports**: what each run of a schedule or a trigger did, for whom, and how it ended. Automations then shows them on its rows ("Run reports", under Automations, has the contract). It must match `^[a-z][a-z0-9-]{0,40}$` and be no command of OATS itself; anything else is said on the Automations page as a settings problem and reaches no process. Empty: no reports are read, no process runs for them, and nothing of them is drawn. Changing it reads no roster again: the next read of the lists is made under the new value. |
 | `expert` | `""` | A soul of the workspace, by its name. The plugin's pages then have a **dock** at the bottom: what a person writes there goes to the newest agent of that soul that can be written to, or starts one with the text as its task ("The dock"). Empty: no dock. Only where `threadList` is off. |
 | `expertName` | `""` | The name the dock gives the expert. Empty: the soul's name in words. |
-| `sample` | `false` | On: the Agents page shows built-in sample data (14 agents, 24 automations, 30 runs) under the line "Sample data", to judge how the page reads. Nothing on it acts and it reads nothing from the machine. |
+| `sample` | `false` | On: the Agents page shows sample data under a line that says so, to judge how the page reads: the workspace's own where the setting `reports` names a capability that answers `oats <namespace> sample --json`, else the built-in one (14 agents, 24 automations, 47 runs). Its rows open sample views; nothing on it acts, and apart from that one command it reads nothing from the machine ("Sample data", under "The Agents page"). |
 
 When something is missing, bb stays fully usable. Every place of the plugin shows one notice: what
 is missing in a person's words (its title), Retry, and Open settings where a setting mends it;
@@ -617,46 +617,100 @@ answer it, the Start dialog has no carry-on line), bb's reason (the event's `dat
 
 Where bb's own thread list stays (the default: the setting `threadList` is off), the plugin's first
 page is **Agents** (`/plugins/oats/oats`, `/plugins/oats/home`): the agents and the automations on
-ONE page, in the order a person needs them. It replaces the home and the Automations list there;
-with `threadList` on, both are as "The home" and "Automations" describe them.
+ONE page, laid out as a quiet dashboard. It replaces the home and the Automations list there; with
+`threadList` on, both are as "The home" and "Automations" describe them.
 
 | Part | What it shows |
 | --- | --- |
-| the first line | "3 agents work · 1 needs you · 2 problems". A part that counts nothing is left out; with nothing at all, "Nothing is running". **New agent** is beside it |
-| **Needs you** N | first on the page, as hairline rows like the rest. Each agent that waits for you: a dot, its name, who it works for ("for Jonathan", where a run report says so), its soul in words, how long it has waited, and the question under it. **Answer** opens the answer in place (the choices, the reply box, the board's question); where it can only be answered in its thread, the button leads there. The first 6, then "Show all N" |
-| **Working** N | one row an agent: name, soul, who it works for, what it does now, for how long. The first 6, then "Show all N" |
-| **Problems** N | each problem is ONE sentence and ONE act, and the things that were chips, notices and words on rows are here and nowhere else: "Nothing scheduled runs: the scheduler is off on this machine" (Turn on), "Release check does not run: this machine does not trust it yet" (Open), "Hourly check did not start" (Run again), "Nightly digest failed" (Run again), "Brief writer trial was lost while it waited for an answer" with the question under it (Start…) |
-| **Automations** N | ONE list of the schedules and the triggers, what is not right first: failed, needs you, running, on, another machine's, off. A row: a dot, the name in words with its description under it, when it runs in words ("Weekdays 09:00", "On pull request opened"; never the cron), for whom its last reported run was, the last run ("Today 09:02 · Done"), and one menu: Open, Run now, Turn on or Turn off. Before "Show all N" it shows every one that failed, needs you or runs, and the next ones up to 6 in all; a search box comes with the whole list, from 12 rows. An automation that is off and could not run here anyway says why on its second line ("Off · this machine does not trust it yet") |
-| **Recent runs** N | folded to its heading until it is pressed (the choice is kept for the window). The run reports, newest first, where the setting `reports` names a capability: what ran, for whom, what it said in one line, when, how it ended. The first 8, then "Show all N" |
-| **Idle** N | folded to its heading until it is pressed. The agents that do nothing now; the first 4, then "Show all N" |
+| the figures | four, over the page: **Working** ("of 14 agents"), **Need you** ("Longest wait 2 h", or "Nothing waits for you"), **Runs today** ("31 in the last 7 days"; a dash and "No run reports" where no capability keeps them) and **Failed** ("2 automations · 1 agent", or "Nothing failed"). A small label, a large light number, one muted line; hairlines between them, no box; two by two on a phone. **New agent** is over them, at the right |
+| **Needs you** N | only what a PERSON must answer. Each agent that waits for you: a dot, its name, who it works for ("for Jonathan", where a run report says so), its soul in words, how long it has waited, and the question under it. **Answer** opens the answer in place (the choices, the reply box, the board's question); where it can only be answered in its thread, Answer leads there. The first 6, then "Show all N" |
+| **Agents** N | every other agent, in ONE list: the ones in trouble first, then who works, then who is at rest. A row: the state's dot, the name, who it works for, one line under it (what it does now; or, for an agent in trouble, what happened), its soul and how long it has worked at the row's end. An agent in trouble says so on its own row: "Lost: its session ended and nobody stopped it", "Lost while it waited for an answer: <its question>", "Failed: <what the kernel says>", "Cannot be reached"; **Start…** is on that row where a message cannot carry it on. Who is in trouble or works is always shown; with the ones at rest the list shows 8, then "Show all N" |
+| **Automations** N | ONE list of the schedules and the triggers, what is not right first: failed, needs you, running, on, another machine's, off. A row: a dot, the name in words with one line under it, when it runs in words ("Weekdays 09:00", "On pull request opened"; never the cron), for whom its last reported run was, then its last runs: up to 6 small dots, oldest first, each in the colour of how it ended, and when the newest was and how it ended ("Today 09:02 · Done"). The line under the name is what the automation does, or, where something is not right, what and why: "Does not run: this machine does not trust it yet", "Did not start: <the kernel's reason>", "Last run failed: <what the run said>", "Last run was blocked", "Last run ended without a report". Its acts are plain words at the row's end (under its facts on a narrow page), always there: **Run now** and **Turn off** (or **Turn on**), muted until the pointer or the keyboard is in the row. There is no menu. Before "Show all N" it shows every one that failed, needs you or runs, and the next ones up to 6 in all; a search box comes with the whole list, from 12 rows. An automation that is off and could not run here anyway says why ("Off · this machine does not trust it yet"). A scheduler that is off while a schedule waits on it is one line over the rows, "Nothing scheduled runs: the scheduler is off on this machine", with **Enable scheduler** |
+| **Recent runs** N | open, where the setting `reports` names a capability. The run reports, newest first: what ran, for whom, what it said in one line, when, how it ended. The first 6, then "Show all N" |
 
-Rules the page keeps: a name is words, never an id ("Weekly churn brief" for
-`octolens-oats/weekly-churn-brief`; the id is the name's tooltip); a machine is named only in a
-problem's sentence; colour is the state's dot and nothing else; an unknown value is a dash; a read
-that failed is one line with Retry, and the agents stay on the page while the automations cannot be
-read. A row's name opens the automation's own page (`/plugins/oats/automations/<kind>/<id>`, as
-"Automations" describes it), which keeps the strip with Agents selected and leads back here.
+**Every row opens what it is about**, with a press anywhere on it: an agent's row its messages (its
+bb thread; for an agent with none, its own page), an automation's row the automation's own page
+(`/plugins/oats/automations/<kind>/<id>`, as "Automations" describes it, which lists its runs,
+keeps the strip with Agents selected and leads back here), a run's row the thread of the agent that
+ran it (or, when that agent is gone, its automation). The row's name is that same link for the
+keyboard and a screen reader. A press on a button or a field inside a row is that control's own,
+and so is one that ends a selection of the row's text. No button's only job is to lead somewhere:
+there is no "Open".
 
-What is a problem: a scheduler that is off while a schedule waits on it; an agent whose session was
-lost, failed or cannot be reached; an automation that is on and cannot run on this machine (its file
-cannot be read, its definition is not valid, the machine does not trust it, the machine is signed in
-to GitHub as another account, the machine has no name in OATS); and the newest run of an automation
-(or of an agent started by hand) that failed, was blocked or ended without a report in the last
-seven days. An automation that is off, or that another machine runs, is no problem: it is a quiet
-row at the list's end.
+Rules the page keeps: there is no section of problems, because what is not right is said on the
+row of the thing it is about, and the Failed figure counts it; a name is words, never an id
+("Weekly churn brief" for `acme-oats/weekly-churn-brief`; the id is the name's tooltip); colour is
+the state's dot and nothing else; an unknown value is a dash, never a zero; a read that failed is
+one line with Retry, and the agents stay on the page while the automations cannot be read.
+
+What counts as failed: an agent whose session was lost, failed or cannot be reached; an automation
+that is on and cannot run on this machine (its file cannot be read, its definition is not valid,
+the machine does not trust it, the machine is signed in to GitHub as another account, the machine
+has no name in OATS); and an automation whose newest run failed, was blocked, ended without a
+report or did not start. An automation that is off, or that another machine runs, is a quiet row
+at the list's end.
 
 The setting `pages` still decides what is on it: without `automations` the page shows the agents
-alone (and reads no automation); without `home` it shows the automations, the problems and the runs
-alone; with neither, the entry opens the first tab that is shown. The rules are
-`app/agents/model.ts` (pure, tested in `test/agents/model.test.ts`); the page is
-`app/agents/Page.tsx`.
+alone (and reads no automation); without `home` it shows the automations and the runs alone, under
+the two figures that are theirs; with neither, the entry opens the first tab that is shown. The
+rules are `app/agents/model.ts` (pure, tested in `test/agents/model.test.ts`); the page is
+`app/agents/Page.tsx` (`test/agents/page.test.tsx`).
 
 ### Sample data
 
-With the setting `sample` on, the page draws a built-in sample in the deployment's place: about 14
-agents in every state, 24 automations for several people and 30 runs, under one line, "Sample
-data". It is drawn by the page's own rules from the shapes the page reads (`app/agents/sample.ts`),
-so it shows how a fuller workspace reads. Every button is off and no machine is read.
+With the setting `sample` on, the page draws a sample in the deployment's place, under one line
+that says so. It is drawn by the page's own rules, so it shows how a fuller workspace reads.
+
+- **The built-in sample** ("Sample data"): 14 agents in every state, 24 automations for several
+  people and 47 runs, about no company (`app/agents/sample.ts`).
+- **The workspace's own** ("Sample data of this workspace"): where the setting `reports` names a
+  capability, the page asks it for one, `oats <namespace> sample --json`. A capability without
+  that command, or an answer the plugin cannot read, gives the built-in sample: nothing is said.
+
+Every row opens on the sample too, as a view the page draws itself (`app/agents/SampleViews.tsx`,
+under `/plugins/oats/home/sample/…`): an agent's messages (its task, its notes, a question, an
+answer, its result), an automation's page (what it does, when, for whom, and its runs, each of
+which opens), a run's transcript. Every act is drawn and off: "Sample data: nothing here is sent
+or run." Apart from that one command, no machine is read.
+
+The contract of the command, version 1. Its answer is one JSON object,
+`{"ok": true, "sampleApi": 1, "sample": {…}}`; other keys beside `sample` are ignored:
+
+```json
+{
+  "agents": [
+    { "name": "desk-brief-writer", "role": "brief-writer", "state": "needs-you", "startedMinutesAgo": 30,
+      "asks": { "text": "Which week should the brief cover?", "minutesAgo": 10 },
+      "messages": [{ "kind": "task", "minutesAgo": 30, "text": "Write the weekly brief." }] }
+  ],
+  "automations": [
+    { "name": "weekly-desk-brief", "what": "The brief of the week", "cron": "0 8 * * 1", "events": [],
+      "role": "brief-writer", "for": "Ana", "off": false, "untrusted": false,
+      "runs": [{ "outcome": "waiting", "minutesAgo": 30, "summary": "Which week should the brief cover?",
+                 "agent": "desk-brief-writer", "messages": [] }] }
+  ],
+  "runs": [
+    { "agent": "desk-brief-writer", "for": "Ana", "outcome": "ok", "minutesAgo": 600, "summary": "Done.", "messages": [] }
+  ]
+}
+```
+
+- A name (`name`, `role`, `agent`) is lower-case words joined by hyphens (`^[a-z][a-z0-9-]{0,60}$`);
+  the page says it as words. `state` is `needs-you`, `working`, `idle`, `stopped`, `lost` or `failed`;
+  `outcome` is `ok`, `failed`, `blocked`, `waiting`, `running` or `unreported`; a message's `kind` is
+  `task`, `note`, `question`, `answer` or `result`.
+- A schedule has `cron` (five fields) and no `events`; a trigger has `cron: null` and `events` of a
+  pull request (`opened`, `ready_for_review`, `synchronize`, `reopened`, `labeled`, `closed`).
+  An automation's `runs` are newest first; the top-level `runs` are runs a person started by hand.
+- Times are minutes before now (`minutesAgo`, at most a year), so the sample reads the same
+  whenever it is opened.
+- Bounds: at most 40 agents, 60 automations, 12 runs an automation, 40 runs by hand, 12 messages
+  a conversation; a text is 1 to 400 characters.
+- It is all or nothing, and only ever drawn: an answer of another version, with a field the
+  contract does not name, a name out of its grammar, a text too long or too many of something is
+  not drawn at all. Every text passes the plugin's display filter (one line; a credential's shape
+  is withheld). Nothing of a sample reaches a process: it names no command, no path and no id.
+  The namespace is under the rule of "Run reports" (the same setting).
 
 ## The dock
 

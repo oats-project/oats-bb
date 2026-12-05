@@ -37,7 +37,8 @@ import { hasNewAgent, newAgentHeld, openNewAgent, pageTiles, usePagesShown } fro
 import type { PageLink } from "../workspace/pages";
 import { forgetAgent, forgetAgents, getAgentTab, openAgentPage, rememberAgent, rememberedAgent } from "./agent-tab";
 import { board, mayAnswer, refusal } from "./board";
-import { useSampleMode } from "../agents/sample-mode";
+import { useSampleMode, useSampleOpen } from "../agents/sample-mode";
+import { ROW_OPENS, rowPress } from "../ui/row-press";
 import { useCli } from "./cli";
 import type { Cli } from "./cli";
 import type { Board, Entry } from "./board";
@@ -67,6 +68,9 @@ type Ready = Extract<Oats, { phase: "ready" }>;
 export function useOpen(oats: Ready): (entry: Entry) => { href?: string; /** where a press leads: a thread of bb's (the agent's own, or its archived one), or the agent's page */ leads: "thread" | "page"; onClick(event: React.MouseEvent): void } {
   const navigate = useBbNavigate();
   const outside = outsideOf(oats);
+  const sample = useSampleOpen();
+  // On the sample an agent opens the sample's own view of it: its messages.
+  if (sample !== null) return (entry) => ({ leads: "thread", onClick: () => sample.agent(entry.agent.instance) });
   return (entry) => {
     const thread = entry.thread === null ? undefined : oats.threadById.get(entry.thread.id);
     if (thread === undefined) {
@@ -91,8 +95,9 @@ export function AgentName({ entry, oats, testId }: { entry: Entry; oats: Ready; 
   const open = useOpen(oats)(entry);
   const sample = useSampleMode();
   const name = agentName(entry.agent.instance);
-  // On the sample page a name leads nowhere: it is text.
-  if (sample) {
+  const sampleOpen = useSampleOpen();
+  // On a sample with no views a name leads nowhere: it is text.
+  if (sample && sampleOpen === null) {
     return (
       <span data-testid={testId} className={`${TARGET} inline-flex min-w-0 items-center break-words text-left font-semibold text-foreground`}>
         {name}
@@ -202,7 +207,7 @@ function Reply({ name, text, onText, busy, sending, held, said, onSend }: { name
  * thread. No choice and no reply: a message is what put it outside OATS.
  */
 /** A row of a hairline list, as the Agents page's other rows: a rule over it, the state's dot, then what the row says. */
-const HAIRLINE_ROW = "flex min-w-0 items-start gap-3 border-t border-border py-2 first:border-t-0";
+const HAIRLINE_ROW = "-mx-2 flex min-w-0 items-start gap-3 border-t border-border px-2 py-2 first:border-t-0";
 const HAIRLINE_DOT = "mt-[18px] inline-flex shrink-0 md:mt-3";
 
 export function OutsideCard({ entry, oats, held, row = false }: { entry: Entry; oats: Ready; held: boolean; /** drawn as a hairline row (the Agents page), not a card */ row?: boolean }) {
@@ -219,9 +224,12 @@ export function OutsideCard({ entry, oats, held, row = false }: { entry: Entry; 
           <div className="flex min-w-0 flex-col gap-0.5">
             <AgentName entry={entry} oats={oats} testId="oats-needs-name" />
           </div>
-          <Button data-testid="oats-needs-open" aria-label={`${paged ? OPEN_PAGE : OPEN_THREAD}: ${name}`} onClick={(event) => open.onClick(event)}>
-            {OPEN}
-          </Button>
+          {/* (A row opens with a press anywhere on it, and by its name: it has no button whose one job is to lead there.) */}
+          {row ? null : (
+            <Button data-testid="oats-needs-open" aria-label={`${paged ? OPEN_PAGE : OPEN_THREAD}: ${name}`} onClick={(event) => open.onClick(event)}>
+              {OPEN}
+            </Button>
+          )}
         </div>
         {/* The same drawing as under the thread's line: Stop… and Start… are the line's own acts, and Details is under it. */}
         {/* Behind a lifecycle result that says this agent changed, until the roster is read again: "Reading…" in the state's place, its acts off (app/roster/reading.tsx: L13). */}
@@ -237,7 +245,7 @@ export function OutsideCard({ entry, oats, held, row = false }: { entry: Entry; 
   );
   if (row) {
     return (
-      <li data-testid="oats-needs-card" data-row="" data-instance={entry.agent.instance} data-offer="outside" className={HAIRLINE_ROW}>
+      <li data-testid="oats-needs-card" data-row="" data-instance={entry.agent.instance} data-offer="outside" className={`${HAIRLINE_ROW} ${ROW_OPENS}`} {...rowPress(open.onClick)}>
         <span className={HAIRLINE_DOT}>
           <Dot state={entry.status.state} />
         </span>
@@ -484,7 +492,7 @@ export function NeedsYouCard({ entry, oats, held, who = null, row = false, soul 
     const inPlace = arm === "reply" || arm === "choices";
     const facts = [soul, entry.status.since].filter((fact): fact is string => typeof fact === "string" && fact !== "");
     return (
-      <li data-testid="oats-needs-card" data-row="" data-instance={entry.agent.instance} data-offer={offer === "stopped" || offer === "unreachable" || answered === null ? offer : "answered"} className={HAIRLINE_ROW}>
+      <li data-testid="oats-needs-card" data-row="" data-instance={entry.agent.instance} data-offer={offer === "stopped" || offer === "unreachable" || answered === null ? offer : "answered"} className={`${HAIRLINE_ROW} ${ROW_OPENS}`} {...rowPress(open.onClick)}>
         <span className={HAIRLINE_DOT}>
           <Dot state={entry.status.state} />
         </span>
@@ -522,11 +530,12 @@ export function NeedsYouCard({ entry, oats, held, who = null, row = false, soul 
           <Button data-testid="oats-needs-answer" aria-expanded={opened} aria-label={`${ANSWER}: ${name}`} onClick={() => setOpened(!opened)}>
             {ANSWER}
           </Button>
-        ) : (
-          <Button data-testid="oats-needs-open" aria-label={`${offer === "in-thread" && answered === null ? ANSWER_IN_THREAD : open.leads === "page" ? OPEN_PAGE : OPEN_THREAD}: ${name}`} onClick={(event) => open.onClick(event)}>
-            {offer === "in-thread" && answered === null ? ANSWER : OPEN}
+        ) : offer === "in-thread" && answered === null ? (
+          // "Answer" where the request is answered in its thread. Any other row has no button here: the row itself opens the agent.
+          <Button data-testid="oats-needs-open" aria-label={`${ANSWER_IN_THREAD}: ${name}`} onClick={(event) => open.onClick(event)}>
+            {ANSWER}
           </Button>
-        )}
+        ) : null}
       </li>
     );
   }

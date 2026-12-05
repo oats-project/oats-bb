@@ -1,0 +1,137 @@
+{
+  "ok": true,
+  "sampleApi": 1,
+  "generatedAt": "2026-12-05T09:00:00.000Z",
+  "sample": {
+    "agents": [
+      {
+        "name": "desk-brief-writer",
+        "role": "brief-writer",
+        "state": "needs-you",
+        "startedMinutesAgo": 30,
+        "asks": {
+          "text": "Which week should the brief cover?",
+          "minutesAgo": 10
+        },
+        "messages": [
+          {
+            "kind": "task",
+            "minutesAgo": 30,
+            "text": "Write the weekly brief."
+          },
+          {
+            "kind": "note",
+            "minutesAgo": 20,
+            "text": "Read the notes of the week."
+          }
+        ]
+      },
+      {
+        "name": "desk-reviewer",
+        "role": "code-reviewer",
+        "state": "lost",
+        "startedMinutesAgo": 600,
+        "asks": null,
+        "messages": []
+      },
+      {
+        "name": "desk-digest-writer",
+        "role": "digest-writer",
+        "state": "working",
+        "startedMinutesAgo": 4,
+        "asks": null,
+        "messages": [
+          {
+            "kind": "task",
+            "minutesAgo": 4,
+            "text": "Write today's digest."
+          }
+        ]
+      }
+    ],
+    "automations": [
+      {
+        "name": "weekly-desk-brief",
+        "what": "The brief of the week",
+        "cron": "0 8 * * 1",
+        "events": [],
+        "role": "brief-writer",
+        "for": "Ana",
+        "off": false,
+        "untrusted": false,
+        "runs": [
+          {
+            "outcome": "waiting",
+            "minutesAgo": 30,
+            "summary": "Which week should the brief cover?",
+            "agent": "desk-brief-writer",
+            "messages": []
+          },
+          {
+            "outcome": "ok",
+            "minutesAgo": 10080,
+            "summary": "Brief of last week.",
+            "agent": null,
+            "messages": []
+          }
+        ]
+      },
+      {
+        "name": "daily-desk-digest",
+        "what": "What the desk did today",
+        "cron": "0 17 * * 1-5",
+        "events": [],
+        "role": "digest-writer",
+        "for": "Ben",
+        "off": false,
+        "untrusted": false,
+        "runs": [
+          {
+            "outcome": "running",
+            "minutesAgo": 4,
+            "summary": null,
+            "agent": "desk-digest-writer",
+            "messages": []
+          },
+          {
+            "outcome": "failed",
+            "minutesAgo": 1440,
+            "summary": "The notes could not be read.",
+            "agent": null,
+            "messages": []
+          },
+          {
+            "outcome": "ok",
+            "minutesAgo": 2880,
+            "summary": "Six notes.",
+            "agent": null,
+            "messages": []
+          }
+        ]
+      },
+      {
+        "name": "review-on-open",
+        "what": "Reviews a pull request",
+        "cron": null,
+        "events": [
+          "opened"
+        ],
+        "role": "code-reviewer",
+        "for": null,
+        "off": true,
+        "untrusted": false,
+        "runs": []
+      }
+    ],
+    "runs": [
+      {
+        "agent": "desk-reviewer",
+        "for": "Ben",
+        "outcome": "failed",
+        "minutesAgo": 590,
+        "summary": "The review stopped half way.",
+        "messages": []
+      }
+    ]
+  }
+}

@@ -61,11 +61,11 @@ test("what the settings say is kept for the window's next load, and a setting ba
 test("the entry opens Agents, the ONE page of the agents and the automations, under a strip of five tabs named by the title", async () => {
   const app = await loadApp();
   const entry = app.navPanels.find((panel) => panel.id === "oats")!;
-  const slot = renderSlot<{ subPath: string }, Contract>(entry, { subPath: "" }, { rpc: handlers(), sidebarThreads: sidebarThreads(), settings: { title: "Octoaction" } });
+  const slot = renderSlot<{ subPath: string }, Contract>(entry, { subPath: "" }, { rpc: handlers(), sidebarThreads: sidebarThreads(), settings: { title: "Agent desk" } });
   await slot.findByTestId("oats-agents-page");
   await slot.findByTestId("oats-agents-automations");
   expect(tabsOf(slot.container)).toEqual([["Agents", "true"], ["Souls", "false"], ["Capabilities", "false"], ["Teams", "false"], ["Machines", "false"]]);
-  expect(slot.container.querySelector('[role="tablist"]')!.getAttribute("aria-label")).toBe("Octoaction");
+  expect(slot.container.querySelector('[role="tablist"]')!.getAttribute("aria-label")).toBe("Agent desk");
   (slot.getByTestId("oats-tab-souls") as HTMLElement).click();
   expect(slot.inspection.navigateCalls).toEqual([{ method: "toPluginPanel", path: "souls" }]);
 });

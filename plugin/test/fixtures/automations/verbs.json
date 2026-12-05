@@ -49,5 +49,8 @@
   },
   "<ns> runs": {
     "file": "reports-runs.json"
+  },
+  "<ns> sample": {
+    "file": "sample.json"
   }
 }

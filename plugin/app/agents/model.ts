@@ -2,9 +2,10 @@
 // draws what these functions answer and decides nothing itself. Pure: no bb, no React.
 //
 // The page answers ONE question, "what do my agents need from me, and what are they doing?", so:
-// what waits for a person is first; a thing that cannot run or did not end well is said once, as a
-// sentence, under Problems; an automation says what it does, when, for whom and how its last run
-// ended. A person's words everywhere: a label, never an id; a time in words, never a cron.
+// what waits for a person is first; a thing that cannot run or did not end well says so on ITS OWN
+// row (an agent's in the agents' list, an automation's in the automations'), in one plain line; an
+// automation says what it does, when, for whom, and how its last runs ended. A person's words
+// everywhere: a label, never an id; a time in words, never a cron.
 import type { AutomationList, AutomationRow, RunReport } from "../../contract/automations";
 import { newestFirst, reportIsOf, reportState } from "../../model/automations";
 import type { ReportState } from "../../model/automations";
@@ -12,7 +13,7 @@ import { cronInWords, lastRunFailed, onSummary, runTime, schedulerOn } from "../
 import { instanceDisplayName } from "../ui/words";
 
 // ---- labels ----
-/** An id as a label: its last part (`octolens-oats/weekly-churn-brief` is "Weekly churn brief"), `-` and `_` as spaces, the first letter upper-cased. The id stays in the title. */
+/** An id as a label: its last part (`acme-oats/weekly-churn-brief` is "Weekly churn brief"), `-` and `_` as spaces, the first letter upper-cased. The id stays in the title. */
 export function labelOf(id: string | null | undefined): string {
   if (typeof id !== "string") return "";
   const last = id.split("/").filter((part) => part !== "").pop() ?? "";
@@ -118,13 +119,24 @@ export type AutomationLine = {
   last: string;
   /** An automation that is off and could not run here anyway: "Off · this machine does not trust it yet", for its second line. Null: nothing to add. */
   note: string | null;
+  /** What is not right with it, in one plain line, for its second line: "Does not run: …", "Last run failed: …", "Did not start: …". Null: nothing is wrong. */
+  reason: string | null;
+  /** Its last runs, oldest first (the newest is last, at the row's end): at most RUNS_STRIP. */
+  strip: RunMark[];
 };
+/** One run in an automation's strip: its mark, and what a pointer over it says ("Today 09:00 · Done"). */
+export type RunMark = { runId: string; state: ReportState; tone: Tone; said: string };
+/** How many of its last runs an automation's row marks. */
+export const RUNS_STRIP = 6;
+/** A text after a colon, where there is one: "Last run failed: the export timed out". */
+const withWhy = (what: string, why: string | null | undefined): string => (why === null || why === undefined || why.trim() === "" ? what : `${what}: ${why.trim()}`);
 const ORDER: Record<AutomationState, number> = { failed: 0, "needs-you": 1, running: 2, on: 3, elsewhere: 4, off: 5 };
 const TONE: Record<AutomationState, Tone> = { failed: "failed", "needs-you": "needs-you", running: "working", on: "on", elsewhere: "off", off: "off" };
 
 /** One automation's line. */
 export function automationLine(row: AutomationRow, reports: readonly RunReport[], now: number): AutomationLine {
-  const report = newestFirst(reports.filter((each) => reportIsOf(each, row)))[0] ?? null;
+  const own = newestFirst(reports.filter((each) => reportIsOf(each, row)));
+  const report = own[0] ?? null;
   const reported = report === null ? null : reportState(report);
   const elsewhere = row.reason === "assigned-elsewhere";
   const off = !row.enabledHere && !elsewhere && cannotRun(row) === null;
@@ -155,7 +167,27 @@ export function automationLine(row: AutomationRow, reports: readonly RunReport[]
   else if (row.lastRun !== null) last = [whenWords(runTime(row.lastRun), now), "Started"].filter(Boolean).join(" · ");
   else last = "No run yet";
   const why = state === "off" ? offWhy(row) : null;
-  return { row, label: labelOf(row.id), when: automationWhen(row), who: report?.owner ?? null, state, tone: TONE[state], last, note: why === null ? null : `Off · ${why}` };
+  const stops = cannotRun(row);
+  const reason =
+    stops !== null
+      ? `Does not run: ${stops}`
+      : kernelNewer
+        ? withWhy("Did not start", row.lastRun?.error)
+        : reported === "failed"
+          ? withWhy("Last run failed", report?.summary)
+          : reported === "blocked"
+            ? withWhy("Last run was blocked", report?.summary)
+            : reported === "unreported"
+              ? "Last run ended without a report"
+              : null;
+  const strip = own
+    .slice(0, RUNS_STRIP)
+    .reverse()
+    .map((each): RunMark => {
+      const how = reportState(each);
+      return { runId: each.runId, state: how, tone: reportTone(how), said: [whenWords(reportAt(each), now), RESULT[how]].filter(Boolean).join(" · ") };
+    });
+  return { row, label: labelOf(row.id), when: automationWhen(row), who: report?.owner ?? null, state, tone: TONE[state], last, note: why === null ? null : `Off · ${why}`, reason, strip };
 }
 
 /** The automations' list: what needs a person first (failed, needs you), then running, on, another machine's, off; each group in the lists' own order. */
@@ -186,106 +218,52 @@ export function schedulerRuns(lists: readonly (AutomationList | null | undefined
   return scheduler === null || schedulerOn(scheduler);
 }
 
-// ---- problems ----
-/** One thing that is not right, as ONE sentence, and the one act that helps where there is one. */
-export type Problem =
-  | { kind: "agent"; key: string; instance: string; sentence: string; detail: string | null; who: string | null }
-  | { kind: "run"; key: string; instance: string | null; automation: AutomationRow | null; sentence: string; detail: string | null; who: string | null }
-  | { kind: "automation"; key: string; automation: AutomationRow; sentence: string; detail: string | null; who: null }
-  | { kind: "scheduler"; key: "scheduler"; sentence: string; detail: null; who: null };
-
-/** An agent the page lists, as the rules here read it. */
-export type Listed = { instance: string; /** "lost": its session is gone and nobody stopped it; "failed": its session ended in an error; "unreachable": the kernel cannot reach it */ trouble: "lost" | "failed" | "unreachable" | null; detail: string | null };
-
-/** A run that ended badly is a problem for this long: after that it is history (Recent runs keeps it). */
-export const PROBLEM_RUN_MS = 7 * 86_400_000;
-
-const AGENT_SENTENCE: Record<NonNullable<Listed["trouble"]>, (name: string) => string> = {
-  lost: (name) => `${name} was lost`,
-  failed: (name) => `${name} failed`,
-  unreachable: (name) => `${name} cannot be reached`,
+// ---- what is not right, on the row it is about ----
+/** An agent in trouble: "lost": its session is gone and nobody stopped it; "failed": its session ended in an error; "unreachable": the kernel cannot reach it. */
+export type Trouble = "lost" | "failed" | "unreachable";
+const TROUBLE: Record<Trouble, string> = {
+  lost: "Lost: its session ended and nobody stopped it",
+  failed: "Failed: its session ended in an error",
+  unreachable: "Cannot be reached",
 };
-const RUN_SENTENCE: Partial<Record<ReportState, (what: string) => string>> = {
-  failed: (what) => `${what} failed`,
-  blocked: (what) => `${what} was blocked`,
-  unreported: (what) => `${what} ended without a report`,
-};
-
 /**
- * What is not right, most urgent first: the scheduler that is off, the agents in trouble, the
- * automations that cannot run or did not start, the runs that ended badly (the newest run of an
- * automation, or of an agent started by hand, within a week). A thing is said once: a run of an
- * agent that is itself listed is that agent's row.
+ * What an agent's row says where the agent is in trouble, in ONE plain line: what happened, and
+ * what is known of it (the question it waited with, else the kernel's own detail).
  */
-export function problemsOf({ agents, rows, reports, lists, now }: { agents: readonly Listed[]; rows: readonly AutomationRow[]; reports: readonly RunReport[]; lists: readonly (AutomationList | null | undefined)[]; now: number }): Problem[] {
-  const problems: Problem[] = [];
-  const byInstance = reportByInstance(reports);
-  if (schedulerStops(lists)) problems.push({ kind: "scheduler", key: "scheduler", sentence: "Nothing scheduled runs: the scheduler is off on this machine", detail: null, who: null });
-  const troubled = new Set<string>();
-  for (const agent of agents) {
-    if (agent.trouble === null) continue;
-    troubled.add(agent.instance);
-    const report = byInstance.get(agent.instance) ?? null;
-    const asked = report !== null && report.outcome === null && report.waiting !== null ? report.waiting.text : null;
-    const name = labelOf(agent.instance);
-    problems.push({
-      kind: "agent",
-      key: `agent:${agent.instance}`,
-      instance: agent.instance,
-      sentence: asked === null ? AGENT_SENTENCE[agent.trouble](name) : `${AGENT_SENTENCE[agent.trouble](name)} while it waited for an answer`,
-      detail: asked ?? agent.detail,
-      who: report?.owner ?? null,
-    });
-  }
-  for (const row of rows) {
-    const why = cannotRun(row);
-    if (why !== null) problems.push({ kind: "automation", key: `automation:${row.kind}:${row.id}`, automation: row, sentence: `${labelOf(row.id)} does not run: ${why}`, detail: null, who: null });
-  }
-  // The newest run of each automation, and of each agent started by hand.
-  const newest = new Map<string, RunReport>();
-  for (const report of newestFirst(reports)) {
-    const what = runWhat(report);
-    const key = what.id !== null ? `a:${report.automation?.kind ?? ""}:${what.id}` : `i:${report.instance ?? report.runId}`;
-    if (!newest.has(key)) newest.set(key, report);
-  }
-  const listedRows = new Set<string>();
-  for (const report of newest.values()) {
-    const state = reportState(report);
-    const sentence = RUN_SENTENCE[state];
-    if (sentence === undefined) continue;
-    if (report.instance !== null && troubled.has(report.instance)) continue;
-    const at = Date.parse(reportAt(report));
-    if (Number.isFinite(at) && now - at > PROBLEM_RUN_MS) continue;
-    const automation = rows.find((row) => reportIsOf(report, row)) ?? null;
-    if (automation !== null) listedRows.add(`${automation.kind}:${automation.id}`);
-    problems.push({ kind: "run", key: `run:${report.runId}`, instance: report.instance, automation, sentence: sentence(runWhat(report).label), detail: report.summary, who: report.owner });
-  }
-  // A schedule whose last launch failed, where no report of a later run says otherwise.
-  for (const row of rows) {
-    if (!lastRunFailed(row) || listedRows.has(`${row.kind}:${row.id}`) || cannotRun(row) !== null) continue;
-    const line = automationLine(row, reports, now);
-    if (line.last.endsWith("Did not start")) problems.push({ kind: "run", key: `launch:${row.id}`, instance: null, automation: row, sentence: `${labelOf(row.id)} did not start`, detail: row.lastRun?.error ?? null, who: null });
-  }
-  return problems;
+export function troubleLine(trouble: Trouble, { asked = null, detail = null }: { asked?: string | null; detail?: string | null } = {}): string {
+  if (asked !== null && asked.trim() !== "") return `${TROUBLE[trouble].split(":")[0]} while it waited for an answer: ${asked.trim()}`;
+  return trouble === "lost" || detail === null || detail.trim() === "" ? TROUBLE[trouble] : `${TROUBLE[trouble].split(":")[0]}: ${detail.trim()}`;
 }
+/** What the automations' list says over its rows while the host scheduler is off: nothing scheduled runs. */
+export const SCHEDULER_OFF = "Nothing scheduled runs: the scheduler is off on this machine";
 
-// ---- the summary line ----
-/** "3 agents work · 1 needs you · 2 problems"; a part that counts nothing is left out; "Nothing is running" where all do. */
-export function summaryOf({ working, needing, problems }: { working: number; needing: number; problems: number }): string {
-  const parts = [
-    working === 0 ? null : working === 1 ? "1 agent works" : `${working} agents work`,
-    needing === 0 ? null : needing === 1 ? "1 needs you" : `${needing} need you`,
-    problems === 0 ? null : problems === 1 ? "1 problem" : `${problems} problems`,
-  ].filter((part): part is string => part !== null);
-  return parts.length === 0 ? "Nothing is running" : parts.join(" · ");
+// ---- the figures over the page ----
+/** One figure: a label, a number (null: not known, drawn as a dash, never as a zero), and one line of what it counts. */
+export type Figure = { id: "working" | "needs" | "runs" | "failed"; label: string; value: number | null; detail: string };
+const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+/**
+ * The four figures: who works, who needs you, how many runs began today, what failed. `reports`
+ * null: no capability keeps run reports, so the runs are not known.
+ */
+export function figuresOf({ agents, working, needing, longestWait, reports, failedAgents, failedAutomations, now }: { agents: number; working: number; needing: number; /** since when the one that waits longest waits */ longestWait: string | null; reports: readonly RunReport[] | null; failedAgents: number; failedAutomations: number; now: number }): Figure[] {
+  const today = dayOf(new Date(now));
+  const started = (reports ?? []).map((report) => Date.parse(report.startedAt)).filter(Number.isFinite);
+  const runsToday = started.filter((at) => at >= today && at <= now).length;
+  const week = started.filter((at) => now - at <= 7 * 86_400_000).length;
+  const waits = ageWords(longestWait, now);
+  const failed = [failedAutomations === 0 ? null : count(failedAutomations, "automation", "automations"), failedAgents === 0 ? null : count(failedAgents, "agent", "agents")].filter(Boolean);
+  return [
+    { id: "working", label: "Working", value: working, detail: `of ${count(agents, "agent", "agents")}` },
+    { id: "needs", label: needing === 1 ? "Needs you" : "Need you", value: needing, detail: needing === 0 ? "Nothing waits for you" : waits === null ? "Waiting for an answer" : `Longest wait ${waits}` },
+    { id: "runs", label: "Runs today", value: reports === null ? null : runsToday, detail: reports === null ? "No run reports" : `${week} in the last 7 days` },
+    { id: "failed", label: "Failed", value: failedAgents + failedAutomations, detail: failed.length === 0 ? "Nothing failed" : failed.join(" · ") },
+  ];
 }
 
 // ---- section sizes ----
 export const NEEDS_SHOWN = 6;
-export const WORKING_SHOWN = 6;
-export const PROBLEMS_SHOWN = 6;
+export const AGENTS_SHOWN = 8;
 export const AUTOMATIONS_SHOWN = 6;
-export const RUNS_SHOWN = 8;
-export const IDLE_SHOWN = 4;
+export const RUNS_SHOWN = 6;
 /** From how many automations the list has a search field. */
 export const AUTOMATIONS_SEARCH_FROM = 12;

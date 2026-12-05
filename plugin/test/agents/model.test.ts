@@ -1,8 +1,8 @@
 // The Agents page's rules (app/agents/model.ts): its labels, its times in words, what an automation's
-// line says, the order of the automations, what counts as a problem and how it is said, and the summary line.
+// line says, the order of the automations, what a row says where something is not right, an automation's strip of runs, and the figures over the page.
 import { describe, expect, it } from "vitest";
 import type { AutomationRow, RunReport } from "../../contract/automations";
-import { ageWords, automationLines, automationRows, automationWhen, cannotRun, labelOf, problemsOf, reportByInstance, runWhat, schedulerRuns, schedulerStops, summaryOf, whenWords } from "../../app/agents/model";
+import { ageWords, automationLines, automationRows, automationWhen, cannotRun, figuresOf, labelOf, reportByInstance, RUNS_STRIP, runWhat, SCHEDULER_OFF, schedulerRuns, schedulerStops, troubleLine, whenWords } from "../../app/agents/model";
 import { reports, rowOf, schedules, triggers } from "../automations/fixtures";
 
 /** Two hours after the recording, as the Automations page's own tests have it. */
@@ -13,7 +13,7 @@ const local = (y: number, m: number, d: number, h = 0, min = 0): string => new D
 
 describe("labels", () => {
   it("an id reads as words: its last part, hyphens and underscores as spaces, the first letter upper-cased", () => {
-    expect([labelOf("octolens-oats/weekly-churn-brief"), labelOf("local/daily_review"), labelOf("brief-writer-4"), labelOf("oats.okf/knowledge-harvester")]).toEqual(["Weekly churn brief", "Daily review", "Brief writer 4", "Knowledge harvester"]);
+    expect([labelOf("acme-oats/weekly-churn-brief"), labelOf("local/daily_review"), labelOf("brief-writer-4"), labelOf("oats.okf/knowledge-harvester")]).toEqual(["Weekly churn brief", "Daily review", "Brief writer 4", "Knowledge harvester"]);
     expect([labelOf(null), labelOf("")]).toEqual(["", ""]);
   });
   it("a run is named for its automation, or for its agent with `started by hand`", () => {
@@ -93,38 +93,49 @@ describe("the automations' list", () => {
   });
 });
 
-describe("problems", () => {
-  const given = { rows: ROWS, reports: reports(), lists: [schedules(), triggers()], now: NOW };
-  it("each is ONE sentence: an automation that cannot run, a run that ended badly, an agent in trouble", () => {
-    const problems = problemsOf({ ...given, agents: [{ instance: "oats-expert", trouble: "lost", detail: null }, { instance: "ci-runner", trouble: "failed", detail: "session ended" }, { instance: "fine", trouble: null, detail: null }] });
-    const sentences = problems.map((problem) => problem.sentence);
-    expect(sentences).toContain("Oats expert was lost");
-    expect(sentences).toContain("Ci runner failed");
-    expect(sentences).toContain("Release check does not run: this machine does not trust it yet");
-    expect(sentences).toContain("Reconcile does not run: this machine is signed in to GitHub as another account");
-    expect(sentences).toContain("Proposal review ended without a report");
-    expect(sentences.filter((sentence) => sentence.startsWith("Hourly check"))).toHaveLength(1);
-    // The newest run of the nightly digest ended well: its older failed run is history, not a problem.
-    expect(sentences.some((sentence) => sentence.startsWith("Nightly digest"))).toBe(false);
-    expect(new Set(problems.map((problem) => problem.key)).size).toBe(problems.length);
-    expect(problems.find((problem) => problem.sentence === "Ci runner failed")).toMatchObject({ kind: "agent", detail: "session ended" });
+describe("what is not right is said on the row it is about", () => {
+  const lines = automationLines(ROWS, reports(), NOW);
+  const reasonOf = (label: string) => lines.find((line) => line.label === label)!.reason;
+  it("an automation's row says why it does not run, that its last run did not start, or how it ended badly; one that is fine says nothing", () => {
+    expect(reasonOf("Release check")).toBe("Does not run: this machine does not trust it yet");
+    expect(reasonOf("Reconcile")).toBe("Does not run: this machine is signed in to GitHub as another account");
+    expect(reasonOf("Hourly check")).toMatch(/^Did not start/);
+    expect(reasonOf("Proposal review")).toBe("Last run ended without a report");
+    // The newest run of the nightly digest ended well: its older failed run is history, on its strip.
+    expect(reasonOf("Nightly digest")).toBeNull();
+    expect(lines.filter((line) => line.state === "failed").every((line) => line.reason !== null)).toBe(true);
+    expect(lines.filter((line) => line.state !== "failed").every((line) => line.reason === null)).toBe(true);
   });
-  it("an agent that was lost while its run waited for an answer says so, with the question under it, once", () => {
-    const waiting: RunReport = { runId: "r1", automation: null, owner: "Joan Reyero", instance: "brief-writer-trial", startedAt: new Date(NOW - 3600e3).toISOString(), endedAt: null, outcome: null, summary: null, waiting: { since: new Date(NOW - 3000e3).toISOString(), text: "Is the desk working for you in bb?" } };
-    const problems = problemsOf({ agents: [{ instance: "brief-writer-trial", trouble: "lost", detail: null }], rows: [], reports: [waiting], lists: [], now: NOW });
-    expect(problems).toEqual([{ kind: "agent", key: "agent:brief-writer-trial", instance: "brief-writer-trial", sentence: "Brief writer trial was lost while it waited for an answer", detail: "Is the desk working for you in bb?", who: "Joan Reyero" }]);
+  it("a failed run's own words follow the colon", () => {
+    const failed: RunReport = { runId: "r9", automation: { kind: "schedule", id: "nightly-digest", qualifiedId: "oats-real/nightly-digest" }, owner: null, instance: null, startedAt: new Date(NOW - 60e3).toISOString(), endedAt: new Date(NOW - 30e3).toISOString(), outcome: "failed", summary: "The export timed out.", waiting: null };
+    const line = automationLines(ROWS, [failed], NOW).find((each) => each.row.id === "oats-real/nightly-digest")!;
+    expect([line.state, line.reason]).toEqual(["failed", "Last run failed: The export timed out."]);
+    expect(automationLines(ROWS, [{ ...failed, outcome: "blocked", summary: null }], NOW).find((each) => each.row.id === "oats-real/nightly-digest")!.reason).toBe("Last run was blocked");
   });
-  it("a run that ended badly more than a week ago is history", () => {
-    const old: RunReport = { runId: "r2", automation: null, owner: null, instance: "old-one", startedAt: new Date(NOW - 9 * 86400e3).toISOString(), endedAt: new Date(NOW - 9 * 86400e3 + 60e3).toISOString(), outcome: "failed", summary: "It broke.", waiting: null };
-    expect(problemsOf({ agents: [], rows: [], reports: [old], lists: [], now: NOW })).toEqual([]);
-    expect(problemsOf({ agents: [], rows: [], reports: [{ ...old, startedAt: new Date(NOW - 3600e3).toISOString(), endedAt: new Date(NOW - 3000e3).toISOString() }], lists: [], now: NOW })).toMatchObject([{ kind: "run", sentence: "Old one failed", detail: "It broke." }]);
+  it("an agent in trouble says what happened in one line, with what is known of it", () => {
+    expect(troubleLine("lost")).toBe("Lost: its session ended and nobody stopped it");
+    expect(troubleLine("failed")).toBe("Failed: its session ended in an error");
+    expect(troubleLine("failed", { detail: "session ended" })).toBe("Failed: session ended");
+    expect(troubleLine("unreachable")).toBe("Cannot be reached");
+    expect(troubleLine("lost", { asked: "Is the desk working for you in bb?" })).toBe("Lost while it waited for an answer: Is the desk working for you in bb?");
   });
-  it("a scheduler that is off while something here waits on it is the first problem, said once", () => {
+  it("a scheduler that is off while something here waits on it is said over the automations, in one sentence", () => {
     const off = schedules("schedule-list-scheduler-off.json");
     expect([schedulerRuns([off]), schedulerStops([off]), schedulerRuns([schedules()]), schedulerStops([schedules()]), schedulerRuns([])]).toEqual([false, true, true, false, true]);
-    const problems = problemsOf({ agents: [], rows: automationRows([off]), reports: [], lists: [off], now: NOW });
-    expect(problems[0]).toEqual({ kind: "scheduler", key: "scheduler", sentence: "Nothing scheduled runs: the scheduler is off on this machine", detail: null, who: null });
-    expect(problems.filter((problem) => problem.kind === "scheduler")).toHaveLength(1);
+    expect(SCHEDULER_OFF).toBe("Nothing scheduled runs: the scheduler is off on this machine");
+  });
+});
+
+describe("an automation's strip of runs", () => {
+  it("is its last runs, oldest first, at most six, each with when it was and how it ended", () => {
+    const at = (minutes: number) => new Date(NOW - minutes * 60e3).toISOString();
+    const made: RunReport[] = Array.from({ length: 8 }, (_, index) => ({ runId: `s${index}`, automation: { kind: "schedule" as const, id: "nightly-digest", qualifiedId: "oats-real/nightly-digest" }, owner: null, instance: null, startedAt: at(10 + index * 10), endedAt: at(8 + index * 10), outcome: index === 2 ? ("failed" as const) : ("ok" as const), summary: null, waiting: null }));
+    const line = automationLines(ROWS, made, NOW).find((each) => each.row.id === "oats-real/nightly-digest")!;
+    expect(RUNS_STRIP).toBe(6);
+    expect(line.strip.map((mark) => mark.runId)).toEqual(["s5", "s4", "s3", "s2", "s1", "s0"]);
+    expect(line.strip.map((mark) => mark.state)).toEqual(["ok", "ok", "ok", "failed", "ok", "ok"]);
+    expect(line.strip.at(-1)!.said).toBe("8 min ago · Done");
+    expect(automationLines(ROWS, [], NOW).every((each) => each.strip.length === 0)).toBe(true);
   });
 });
 
@@ -137,11 +148,23 @@ describe("who an agent works for", () => {
   });
 });
 
-describe("the summary line", () => {
-  it("counts what works, what needs you and what is not right; a part that counts nothing is left out", () => {
-    expect(summaryOf({ working: 3, needing: 1, problems: 2 })).toBe("3 agents work · 1 needs you · 2 problems");
-    expect(summaryOf({ working: 1, needing: 4, problems: 1 })).toBe("1 agent works · 4 need you · 1 problem");
-    expect(summaryOf({ working: 0, needing: 0, problems: 3 })).toBe("3 problems");
-    expect(summaryOf({ working: 0, needing: 0, problems: 0 })).toBe("Nothing is running");
+describe("the figures over the page", () => {
+  const given = { agents: 9, working: 3, needing: 2, longestWait: new Date(NOW - 3 * 3600e3).toISOString(), reports: reports(), failedAgents: 1, failedAutomations: 2, now: NOW };
+  it("are four: who works, who needs you, the runs of today, what failed; each with one line of what it counts", () => {
+    const figures = figuresOf(given);
+    expect(figures.map((figure) => figure.label)).toEqual(["Working", "Need you", "Runs today", "Failed"]);
+    expect(figures.map((figure) => figure.value)).toEqual([3, 2, expect.any(Number), 3]);
+    expect(figures.map((figure) => figure.detail)).toEqual(["of 9 agents", "Longest wait 3 h", expect.stringMatching(/^\d+ in the last 7 days$/), "2 automations · 1 agent"]);
+  });
+  it("say so in words where they count nothing, and never a zero for what is not known", () => {
+    const figures = figuresOf({ ...given, agents: 1, working: 0, needing: 0, longestWait: null, reports: null, failedAgents: 0, failedAutomations: 0 });
+    expect(figures.map((figure) => [figure.label, figure.value, figure.detail])).toEqual([["Working", 0, "of 1 agent"], ["Need you", 0, "Nothing waits for you"], ["Runs today", null, "No run reports"], ["Failed", 0, "Nothing failed"]]);
+    expect(figuresOf({ ...given, needing: 1 })[1]!.label).toBe("Needs you");
+  });
+  it("count a run as today's from the day's first minute, by this machine's clock", () => {
+    const run = (startedAt: string): RunReport => ({ runId: startedAt, automation: null, owner: null, instance: null, startedAt, endedAt: null, outcome: null, summary: null, waiting: null });
+    const now = new Date(2026, 11, 5, 12, 0).getTime();
+    const figures = figuresOf({ ...given, now, reports: [run(local(2026, 11, 5, 0, 1)), run(local(2026, 11, 5, 11, 0)), run(local(2026, 11, 4, 23, 59)), run(local(2026, 10, 20))] });
+    expect([figures[2]!.value, figures[2]!.detail]).toEqual([2, "3 in the last 7 days"]);
   });
 });

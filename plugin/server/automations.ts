@@ -142,6 +142,16 @@ export const handlers = (core: Core): ExperimentalPluginRpcHandlersWithContext<t
 
   return {
     automations: () => lists(),
+    /** The workspace's sample, asked of the capability the setting `reports` names; a refusal is answered, never thrown: the page has its built-in one. */
+    async automationsSample() {
+      const namespace = await core.reportsSetting();
+      if (namespace === "") return null;
+      if (!isReportsNamespace(namespace)) return { ok: false as const, code: REPORTS_SETTING_INVALID, message: REPORTS_SETTING_RULE };
+      return core.call("sampleData", { namespace }, HOST_TIMEOUT.read, core.signal).then(
+        (answer) => ({ ok: true as const, sample: answer.sample }),
+        (error: unknown) => failed(error),
+      );
+    },
 
     async automationEnable({ kind, id, enabled }, context) {
       const named = naming(kind, id);

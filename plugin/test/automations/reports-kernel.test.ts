@@ -14,7 +14,7 @@ import { recorded, reports } from "./fixtures";
 
 const run = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   runId: "20261204T094142Z-brief-writer-churn",
-  automation: { kind: "schedule", id: "weekly-churn-brief", qualifiedId: "octolens-oats/weekly-churn-brief" },
+  automation: { kind: "schedule", id: "weekly-churn-brief", qualifiedId: "acme-oats/weekly-churn-brief" },
   owner: { name: "Jonathan" },
   instance: "brief-writer-churn",
   startedAt: "2026-12-04T09:41:42.000Z",
@@ -61,7 +61,7 @@ describe("oats <namespace> runs", () => {
         runs: [
           {
             runId: "20261204T094142Z-brief-writer-churn",
-            automation: { kind: "schedule", id: "weekly-churn-brief", qualifiedId: "octolens-oats/weekly-churn-brief" },
+            automation: { kind: "schedule", id: "weekly-churn-brief", qualifiedId: "acme-oats/weekly-churn-brief" },
             owner: "Jonathan",
             instance: "brief-writer-churn",
             startedAt: "2026-12-04T09:41:42.000Z",

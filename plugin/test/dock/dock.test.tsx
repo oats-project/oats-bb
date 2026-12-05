@@ -41,9 +41,9 @@ test("with no expert set there is no dock, and the page is as it was", async () 
 
 test("the dock is on every page of the strip, named as the setting says, under what scrolls", async () => {
   const soul = working().soul;
-  const slot = await page({ settings: { expert: soul, expertName: "Octoaction expert" } });
+  const slot = await page({ settings: { expert: soul, expertName: "Desk expert" } });
   const dock = await slot.findByTestId("oats-dock");
-  expect((slot.getByTestId("oats-dock-text") as HTMLInputElement).placeholder).toBe("Ask Octoaction expert");
+  expect((slot.getByTestId("oats-dock-text") as HTMLInputElement).placeholder).toBe("Ask Desk expert");
   // The dock is no part of what scrolls: it follows the page's scroll area.
   expect(slot.getByTestId("oats-agents-page").contains(dock)).toBe(false);
   expect(slot.getByTestId("oats-agents-page").compareDocumentPosition(dock) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

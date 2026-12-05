@@ -9,7 +9,7 @@ import { verbs as reportVerbs } from "./automations-reports.js";
 import type { Runner } from "./runner.js";
 
 export * from "./automations-read.js";
-export { checkReportsNamespace, parseRunReports, runReportOf, runReportsArgv } from "./automations-reports.js";
+export { checkReportsNamespace, parseRunReports, parseSample, runReportOf, runReportsArgv, sampleArgv } from "./automations-reports.js";
 
 /** Automations' commands: the reads, the acts and the run reports. */
 export const verbs = (oats: Runner) => ({ ...actVerbs(oats), ...readVerbs(oats), ...reportVerbs(oats) });

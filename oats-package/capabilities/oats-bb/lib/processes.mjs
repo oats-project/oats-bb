@@ -40,6 +40,16 @@
 // bb-app's own layout, not of its CLI. A bb that moves them is another version than the
 // provider's pin: there a loaded harness is one "bb's known runner did not start", which
 // reads null (it cannot be told), never true (UNRECOGNISED, below; lib/inspect.mjs).
+//
+// Codex is the exception: nothing of the above can be asked of a thread of bb's codex
+// provider. bb runs one `codex app-server` per thread, as a child of its bridge worker, and
+// gives it the worker's own environment less every BB_ name, and the worker's working
+// directory (read from bb-app 0.50.1's provider-codex: `spawnChildConnection`); the
+// thread's id goes only to the commands Codex runs, through Codex's shell environment
+// policy. So no process of this host says which thread a loaded Codex is for, nor that it
+// works in a home, and neither question is guessed: `has` cannot tell (it throws), and
+// `runsIn` answers null. (Not seen on a running thread: no host this was written on had
+// bb's Codex signed in.)
 import { readFileSync, readdirSync, readlinkSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fail } from "./errors.mjs";
@@ -67,6 +77,10 @@ const HARNESS_PROCESS = Object.freeze({ [BB_PROVIDER.pi]: "pi", [BB_PROVIDER.cla
 // send to it (it cannot establish whether the home runs). The one route is bb's own: a
 // message to the thread in bb starts a turn and brings it back to idle.
 const REMEDY = "To get a thread in error back, send it a message in bb itself (bb thread tell <thread id> <text>): bb starts a turn, and the thread is idle again. Until then oats session start and oats session input refuse for this home";
+
+/** bb's providers whose harness no process of this host can be tied to a thread (above). */
+const UNSEEN = new Set([BB_PROVIDER.codex]);
+const UNSEEN_REMEDY = "bb starts Codex with nothing that names its thread, so whether this thread's Codex is still loaded cannot be read from this host's processes. To get the thread back, send it a message in bb itself (bb thread tell <thread id> <text>), or stop the instance (oats instance stop <name>) and start it again: a start is a new thread";
 
 // The programs that run a harness that is a script: then the harness is the second word.
 const INTERPRETERS = new Set(["node", "nodejs", "bun", "deno"]);
@@ -158,7 +172,9 @@ export function threadProcesses({ proc = "/proc", read = readFileSync, link = re
  *    one is and what started it cannot be read: it cannot be told. UNRECOGNISED where one
  *    is and what started it is not bb's runner for the provider: the caller decides by
  *    bb's version. A harness whose working directory cannot be read is not counted.
- *  Both throw E_SESSION_UNAVAILABLE where the processes cannot be looked at. */
+ *  Both throw E_SESSION_UNAVAILABLE where the processes cannot be looked at. Of a thread
+ *  of bb's codex provider neither can be told (UNSEEN): `has` throws E_SESSION_UNAVAILABLE,
+ *  `runsIn` answers null, and no process is looked at for it. */
 export function processLook(options) {
   let threads = null, failure = null;
   /** The thread's own harness processes, by its provider's harness name. */
@@ -170,8 +186,12 @@ export function processLook(options) {
     return (threads.get(thread.id) ?? []).filter((process) => wanted.some((name) => process.names.has(name)));
   };
   return {
-    has: (thread) => harnessesOf(thread).length > 0,
+    has(thread) {
+      if (UNSEEN.has(thread.providerId)) throw fail("E_SESSION_UNAVAILABLE", `whether bb thread ${thread.id}'s agent process is still loaded cannot be told: ${UNSEEN_REMEDY}`);
+      return harnessesOf(thread).length > 0;
+    },
     runsIn(thread, home) {
+      if (UNSEEN.has(thread.providerId)) return null;
       const here = harnessesOf(thread).filter((process) => process.cwd !== null && samePath(process.cwd, home));
       if (here.length === 0) return false;
       // bb's runner for this thread's provider, and no other's.

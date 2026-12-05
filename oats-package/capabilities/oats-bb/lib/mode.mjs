@@ -25,14 +25,18 @@ const PERMISSION_ARG = { auto: "auto", acceptEdits: "accept-edits", bypassPermis
  *  For pi (`harness` "pi") no launch argument is carried at all, `--permission-mode`
  *  included: bb starts pi itself, with its own arguments, and bb's pi has one mode. Only
  *  yolo chooses: true is full, anything else is accept-edits, which the launch then
- *  refuses (piModeRefusal). */
+ *  refuses (piModeRefusal).
+ *
+ *  For Codex (`harness` "codex") the same: bb starts `codex app-server` itself, so no
+ *  launch argument has anywhere to go, and only yolo chooses (codexModeRefusal). */
 export function permissionMode(args, yolo, harness = "claude") {
   if (args !== undefined && args !== null && !Array.isArray(args)) throw fail("E_BACKEND_LAUNCH_ARG", "the launch args must be a list");
   if (yolo !== true && yolo !== false && yolo !== null && yolo !== undefined) throw fail("E_SESSION_START_FAILED", "the launch input's yolo must be true, false or null");
   let mode = null;
   const list = args ?? [];
-  if (harness === "pi") {
-    if (list.length > 0) throw fail("E_BACKEND_LAUNCH_ARG", `the bb backend cannot carry the launch argument ${JSON.stringify(list[0])}${list.length > 1 ? ` (nor the ${list.length - 1} after it)` : ""}: bb starts pi itself, with its own arguments, and carries none of a launch's for pi. Remove ${list.length > 1 ? "them" : "it"} from the launch configuration or the capability that adds ${list.length > 1 ? "them" : "it"}`);
+  if (startedBare(harness)) {
+    const name = HARNESS_NAME[harness];
+    if (list.length > 0) throw fail("E_BACKEND_LAUNCH_ARG", `the bb backend cannot carry the launch argument ${JSON.stringify(list[0])}${list.length > 1 ? ` (nor the ${list.length - 1} after it)` : ""}: bb starts ${name} itself, with its own arguments, and carries none of a launch's for ${name}. Remove ${list.length > 1 ? "them" : "it"} from the launch configuration or the capability that adds ${list.length > 1 ? "them" : "it"}`);
     return yolo === true ? "full" : "accept-edits";
   }
   for (let i = 0; i < list.length; i += 1) {
@@ -51,15 +55,23 @@ export function permissionMode(args, yolo, harness = "claude") {
   return mode;
 }
 
-export const HARNESSES = Object.freeze(["claude", "pi"]);
+export const HARNESSES = Object.freeze(["claude", "pi", "codex"]);
 // bb's own name for the provider that runs each harness (`bb thread spawn --provider`,
 // and the `providerId` of a thread's row and of bb's provider state).
-export const BB_PROVIDER = Object.freeze({ claude: "claude-code", pi: "pi" });
+export const BB_PROVIDER = Object.freeze({ claude: "claude-code", pi: "pi", codex: "codex" });
+// How a message names each harness.
+const HARNESS_NAME = Object.freeze({ claude: "Claude Code", pi: "pi", codex: "Codex" });
+
+/** Whether bb starts the harness with nothing of the launch's but its prompt, its model
+ *  and its mode: pi and Codex. No launch argument is carried, the home's `.claude` is
+ *  neither read nor written, and the launch's env is the four names of the home's bb
+ *  project env (lib/project-env.mjs). */
+export function startedBare(harness) { return harness === "pi" || harness === "codex"; }
 
 /** Why this provider cannot run the harness, or null. → {code, message} | null. */
 export function harnessRefusal(harness) {
   if (typeof harness === "string" && HARNESSES.includes(harness)) return null;
-  return { code: "E_BACKEND_HARNESS", message: `the bb backend runs ${HARNESSES.join(" and ")} only, not ${JSON.stringify(harness)}` };
+  return { code: "E_BACKEND_HARNESS", message: `the bb backend runs ${HARNESSES.slice(0, -1).join(", ")} and ${HARNESSES[HARNESSES.length - 1]} only, not ${JSON.stringify(harness)}` };
 }
 
 /** Why a pi launch cannot run in this mode, or null. bb's pi has one permission mode,
@@ -69,6 +81,18 @@ export function harnessRefusal(harness) {
 export function piModeRefusal(mode) {
   if (mode === "full") return null;
   return { code: "E_BACKEND_SANDBOXED_MODE", message: `this launch would run in bb's ${mode} mode, and bb runs pi in its full mode only (pi has no permission prompts and no sandbox). Launch in full mode: spawn or start with --yolo. Nothing was started` };
+}
+
+/** Why a Codex launch cannot run in this mode, or null. bb's Codex has modes other than
+ *  full (they run Codex in its own workspace-write sandbox, with or without approval
+ *  prompts), and this backend launches in none of them: the home's OATS commands write
+ *  outside the home (the deployment's state, the agent's mail), nothing here tells
+ *  Codex's sandbox what they reach, and a thread that waits on an approval nobody sees is
+ *  stuck. So it stands whatever the provider's command offers for Claude.
+ *  → {code, message} | null. */
+export function codexModeRefusal(mode) {
+  if (mode === "full") return null;
+  return { code: "E_BACKEND_SANDBOXED_MODE", message: `this launch would run in bb's ${mode} mode, and the bb backend launches Codex in bb's full mode only (in bb's other modes Codex runs in its own sandbox, which is told nothing of what OATS's commands reach). Launch in full mode: spawn or start with --yolo. Nothing was started` };
 }
 
 /** Why the provider's command does not launch in this mode (not offered), or null. bb's sandboxed modes
@@ -87,6 +111,7 @@ export function sandboxedModeRefusal(mode) {
  *  command takes Claude launches in bb's sandboxed modes (the tests' entry only). */
 export function modeRefusal(mode, harness, { sandboxedModes = false } = {}) {
   if (harness === "pi") return piModeRefusal(mode);
+  if (harness === "codex") return codexModeRefusal(mode);
   return sandboxedModes ? null : sandboxedModeRefusal(mode);
 }
 

@@ -276,8 +276,8 @@ test("check, with the planned launch, answers what that launch would be refused 
   const fine = (await run({ launch: planned() })).result;
   assert.deepEqual({ status: fine.status, problems: fine.problems, warnings: fine.warnings.map((w) => w.code) }, { status: "ready", problems: [], warnings: ["session-provider-sandbox"] });
   // A harness the launch would refuse is a problem of the check too, before a restart's stop.
-  const codex = await run({ launch: planned({ harness: "codex" }) });
-  assert.deepEqual(codex.result.problems.map((p) => p.code), ["E_BACKEND_HARNESS"]);
+  const other = await run({ launch: planned({ harness: "gemini" }) });
+  assert.deepEqual(other.result.problems.map((p) => p.code), ["E_BACKEND_HARNESS"]);
   // A planned sandboxed launch with no sandbox at all: nothing will be added, and the check says so.
   for (const launch of [{ harness: "claude", yolo: false, args: [] }, planned({ sandbox: null })]) {
     assert.deepEqual((await run({ launch })).result.warnings.map((w) => w.code), ["session-provider-sandbox-missing"]);

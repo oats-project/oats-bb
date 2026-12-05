@@ -140,7 +140,7 @@ test("the check of a planned pi launch reads bb's pi provider: ready with a full
   assert.match(claude.result.problems[0].message, /claude-code provider as unauthenticated/);
 });
 
-test("the manifest offers both harnesses", () => {
+test("the manifest offers the three harnesses", () => {
   const manifest = JSON.parse(readFileSync(new URL("../../oats-package/capabilities/oats-bb/oats.json", import.meta.url), "utf8"));
-  assert.deepEqual(manifest.sessionProviders.bb.harnesses, ["claude", "pi"]);
+  assert.deepEqual(manifest.sessionProviders.bb.harnesses, ["claude", "pi", "codex"]);
 });

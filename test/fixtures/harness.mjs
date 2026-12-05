@@ -107,6 +107,8 @@ export async function fakeBackend(t, overrides = {}) {
     providerHttpStatus: 200,
     // bb's pi provider, as bb-app 0.50.1 reports one that is installed (no account: pi keeps its own logins).
     piProvider: { providerId: "pi", displayName: "Pi", status: "ready", statusMessage: null, accountEmail: null, installedVersion: "1.5.2", loginCommand: "pi" },
+    // bb's codex provider, as bb-app 0.50.1 reports one that is installed and signed in.
+    codexProvider: { providerId: "codex", displayName: "Codex", status: "ready", statusMessage: null, accountEmail: "someone@example.com", installedVersion: "0.173.0", loginCommand: "codex login --device-auth" },
     ...overrides,
   };
   const listen = (handler, host = "127.0.0.1") => new Promise((resolveListen, reject) => {
@@ -131,6 +133,7 @@ export async function fakeBackend(t, overrides = {}) {
       return json(res, state.providerHttpStatus, state.providerHttpStatus === 200 ? { providers: state.provider ? [state.provider] : [] } : { code: "error" });
     }
     if (req.url === "/api/v1/system/providers/state?providerId=pi") return json(res, 200, { providers: state.piProvider ? [state.piProvider] : [] });
+    if (req.url === "/api/v1/system/providers/state?providerId=codex") return json(res, 200, { providers: state.codexProvider ? [state.codexProvider] : [] });
     return json(res, 404, { code: "not_found", message: "Not found" });
   }, overrides.bindHost);
   const serverUrl = `http://127.0.0.1:${server.address().port}`;

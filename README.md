@@ -25,8 +25,10 @@ inspect, input, stop, and a readiness check) wherever it would have driven tmux.
 stays the default; nothing changes for a home that does not ask for `--backend bb`.
 
 - One OATS home is one bb project rooted at the home, with one live thread in it.
-- Claude Code and pi (`harnesses: ["claude", "pi"]`). Codex is not supported. What is
-  particular to pi is in [pi](#pi).
+- Claude Code, pi and Codex (`harnesses: ["claude", "pi", "codex"]`). What is
+  particular to pi is in [pi](#pi), and to Codex in [Codex](#codex): a Codex launch has
+  not been run against a signed-in Codex yet, and what the provider cannot tell of a
+  Codex thread it says, never guesses.
 - bb is driven through its public CLI (`bb project …`, `bb thread …`). Readiness also
   reads three of bb's HTTP addresses on loopback: the server's `/health`, the host
   daemon's `/status`, and the server's `/api/v1/system/providers/state` (bb's CLI has no
@@ -752,6 +754,67 @@ signals no process.
 configuration are those of the pi configuration bb's server runs with. No sandbox: a pi
 agent's shell reaches whatever bb's user reaches. `oats session inspect` says
 `wakeHold: "unknown"` for a pi home, as for a tmux pi home.
+
+## Codex
+
+A soul whose harness is Codex runs on bb as a thread of bb's own codex provider (`bb
+thread spawn --provider codex --model <the launch's model>`). In a soul:
+
+```yaml
+launch:
+  harness: codex
+  model: gpt-6.2-astra
+```
+
+The model is one of the ids `bb provider models codex` lists (bb's own ids, with no
+`openai/` in front). It is handed to bb as it is written and not checked here: bb
+refuses one it does not have as the thread starts, and the thread then shows the error.
+
+bb's Codex must be signed in on the machine the deployment's threads run on: a launch,
+and the check of a planned launch, read bb's state of its codex provider for that machine
+and refuse with bb's own word and its login command (`E_BACKEND_NOT_READY`: "bb reports
+its codex provider as unauthenticated: run `codex login --device-auth` as bb's user").
+
+**Not run against a signed-in Codex.** This was written from bb-app 0.50.1's provider
+(how it starts `codex app-server`, and what it gives it) and is covered by unit tests
+alone: no contract test starts a Codex thread. What follows is what the code does, and
+the first real launch is its proof.
+
+**What a Codex launch carries**: what a pi launch does ([pi](#pi)), less what is pi's own.
+
+- **No launch argument.** bb starts `codex app-server` itself. Every launch argument is
+  refused for Codex (`E_BACKEND_LAUNCH_ARG`), a capability's Codex launch words included.
+- **Full mode only**: a launch without `--yolo` is refused (`E_BACKEND_SANDBOXED_MODE`).
+  bb's Codex has other modes, which run Codex in its own sandbox; nothing here tells that
+  sandbox what OATS's commands reach, so none of them is launched in.
+- **Nothing of Claude's.** `.claude/settings.local.json` is neither read nor written.
+- **The environment: `OATS_INSTANCE`, `OATS_INSTANCE_HOME`, `PATH` and
+  `AWEB_IDENTITY_HOME`**, in the env of the home's bb project, by the rules of a pi
+  launch (anything else of a launch configuration's is refused by name:
+  `E_BACKEND_LAUNCH_ENV`). bb hands a project's env to the commands Codex runs (Codex's
+  `shell_environment_policy.set`), not to Codex itself: Codex is started by the PATH of
+  bb's own process, so `codex` must be on that one.
+
+**What cannot be told of a Codex thread, and is never guessed.** For pi and Claude, bb
+gives the harness process its thread's id and starts it in the home, and the provider
+reads from this host's processes whether a thread at rest still runs. bb starts Codex
+with neither: one `codex app-server` per thread, with bb's own environment and working
+directory. So:
+
+- `inspect` of a Codex thread at rest answers `running: null` (the kernel shows the home
+  as "unknown"), never true or false. A thread in a turn reads `running: true`, by bb's
+  own word. Input (mail, a wake, `oats session input`) is not held up by it.
+- A Codex thread bb shows in `error` cannot be read as there or lost: inspect answers
+  `E_SESSION_UNAVAILABLE`, and `oats session start` and `oats session input` refuse for
+  the home until a person sends the thread a message in bb, or stops the instance and
+  starts it again (a new thread).
+- A home stopped with the host (`oats host run`'s shutdown) is not brought back by
+  itself: the kernel resumes only a home it can read as not running. Start it by hand.
+- OATS never resumes a Codex conversation (the kernel's own rule, on tmux too): every
+  start is a new thread on TASK.md. The earlier thread stays in bb, archived.
+- A stop does not need any of this: `bb thread stop`, confirmed, then the archive.
+
+A readiness read with no planned launch says nothing of bb's Codex.
 
 ## Readiness
 

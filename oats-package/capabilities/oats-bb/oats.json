@@ -28,7 +28,8 @@
       },
       "harnesses": [
         "claude",
-        "pi"
+        "pi",
+        "codex"
       ],
       "description": "One bb thread per home, in a bb project rooted at the home. No terminal: open the thread in bb."
     }

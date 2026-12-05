@@ -302,6 +302,31 @@ new live thread in the home is the launch's, and its endpoint is the answer.
 `E_SESSION_PROMPT_OPEN`, `E_SESSION_INPUT_QUEUED`, `E_SESSION_INPUT_FAILED`,
 `E_SESSION_STOP_FAILED`.
 
+## Codex
+The harness `codex` is the same wire, with these differences. Unit tests alone
+(`test/unit/codex.test.mjs`): nothing here is pinned against a real Codex thread.
+
+- **launch** runs `bb thread spawn --provider codex --model <model>`, the launch input's
+  `model` as it is, unchecked (no `--model` where it is null). `args`: every entry is
+  refused (`E_BACKEND_LAUNCH_ARG`). `yolo` must be true (`E_BACKEND_SANDBOXED_MODE`
+  otherwise); the mode is `full`. `env`: the four names of a pi launch, by its rules, in
+  the env of the home's bb project (bb hands them to the commands Codex runs); no PATH
+  is searched for `codex`. `unset`, `sandbox`, `trees`, `protected`: not read. Nothing
+  is written in the home.
+- **check** with a planned Codex launch asks bb's state of its `codex` provider (for the
+  host daemon's machine, as for every harness), and answers the launch's own refusals as
+  problems. A launch that would go on gets one warning, `session-provider-codex-limits`:
+  what follows.
+- **inspect**: bb starts Codex with nothing that names its thread (lib/processes.mjs),
+  so the process look is not made for a thread whose `providerId` is `codex`. In a turn,
+  or with a turn bb holds in line: `running: true`, as for any thread. At rest
+  (`idle`, `pending`): `{present: true, state: "unknown", running: null}`. In `error`:
+  `E_SESSION_UNAVAILABLE` (neither present nor lost can be said).
+- **stop** is the same. A stop with the host does not wait for Codex to leave the home
+  (it cannot be seen), and the home then reads `running: null`, which the kernel does
+  not resume.
+- **input** is the same.
+
 ## pi (contract r23: A12 to A14)
 The harness `pi` is the same wire, with these differences. All of it is pinned against
 the real bb and pi by `test/contract/pi.test.mjs`.

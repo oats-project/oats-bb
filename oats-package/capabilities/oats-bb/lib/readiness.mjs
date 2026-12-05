@@ -8,7 +8,7 @@ import { bbClient } from "./bb.mjs";
 import { checkDataDir, sandboxDeny } from "./deny.mjs";
 import { ProviderError, bounded, isObject, someOf } from "./errors.mjs";
 import { exposedListeners } from "./exposure.mjs";
-import { BB_PROVIDER, harnessRefusal, modeRefusal, permissionMode, sandboxRefusal } from "./mode.mjs";
+import { BB_PROVIDER, harnessRefusal, modeRefusal, permissionMode, sandboxRefusal, startedBare } from "./mode.mjs";
 import { DELIVERY_VARIABLE, PI_AGENT_DIR_SHAPE, PI_AWEB_EXTENSION, absolutePath, piConfigurationProblems, piListMayBeOld, piListMayBePartial, piModelCheckOffUntilRestart } from "./pi-config.mjs";
 import { isModelId, piModelFinding } from "./pi-model.mjs";
 import { gapList, missingRemedy, readSandbox, sandboxKeysOf } from "./local-settings.mjs";
@@ -57,7 +57,7 @@ async function getJson(url, timeoutMs = HTTP_TIMEOUT_MS) {
  *  → { problems, server, daemon, bb, listable, credential } (the addresses as origins,
  *  null when refused; `listable` when bb's CLI runs and its server answers; `credential`
  *  names where bb's agent takes its credential from, when bb reports it ready).
- *  `harness`: whose launch this is asked for (claude or pi): bb's provider for that
+ *  `harness`: whose launch this is asked for (claude, pi or codex): bb's provider for that
  *  harness is the one that must be ready. With none (a readiness read with no planned
  *  launch) it is Claude's, as it was before the provider ran pi. */
 export async function backendProblems(settings, { deadline = Date.now() + 16_000, env = process.env, http = getJson, exposure = exposedListeners, harness = null } = {}) {
@@ -162,6 +162,9 @@ export async function backendProblems(settings, { deadline = Date.now() + 16_000
     else if (bbProvider === BB_PROVIDER.pi) {
       // bb reports no account for pi: pi keeps its own logins and model configuration.
       credential = "pi's own logins and model configuration, of bb's user, or a credential in the bb server's environment";
+    } else if (bbProvider === BB_PROVIDER.codex) {
+      // By bb's own report (it says ready only with a login or a key it can use); never the credential.
+      credential = "a Codex login of bb's user (codex login), or a credential in the bb server's environment";
     } else {
       // Where the credential comes from, by bb's own report; never the credential, and
       // no account name.
@@ -240,6 +243,11 @@ async function piConfiguration(settings, bb) {
     return [{ code: "E_BACKEND_PI_LISTENER", status: "unavailable", message: `bb's pi may take this agent's mail: ${PI_AWEB_EXTENSION} is in bb's pi configuration, and bb's machine env could not be read to see whether ${DELIVERY_VARIABLE} silences it there. Make \`bb machine env list\` answer, or give bb's server a pi configuration without ${PI_AWEB_EXTENSION}. bb said: ${error.message}` }];
   }
 }
+
+/** What the check of a planned Codex launch says beside its answer: what this provider
+ *  cannot tell or do for a thread of bb's Codex (lib/processes.mjs), and that its model is
+ *  not checked. A warning: the launch goes on. */
+export const CODEX_LIMITS = Object.freeze({ code: "session-provider-codex-limits", message: "a Codex thread on bb: bb starts Codex with nothing that names its thread, so whether it is still loaded cannot be read. At rest it reads as running unknown; a home stopped with the host is not brought back by itself; a thread bb shows in error must be stopped and started again (a new thread). OATS never resumes a Codex conversation. The model is handed to bb unchecked: bb refuses a wrong one as the thread starts" });
 
 /** What a readiness read with no planned launch says where a pi launch would go on and its
  *  model check is off until bb restarts: bb's pi settings changed after this bb started, so
@@ -337,8 +345,8 @@ function hostDaemonPortWarning(settings, daemon) {
 
 export async function readinessResult(settings, options = {}) {
   const { problems, bb, listable, credential, server, daemon, hostId } = await backendProblems(settings, options);
-  // (Claude's sandbox is nothing a pi launch runs in: its planned launch is not told of bubblewrap.)
-  const warnings = options.harness === "pi" ? [] : sandboxRuntimeWarning(settings, options.env ?? process.env);
+  // (Claude's sandbox is nothing a pi or Codex launch runs in: its planned launch is not told of bubblewrap.)
+  const warnings = startedBare(options.harness) ? [] : sandboxRuntimeWarning(settings, options.env ?? process.env);
   warnings.push(...hostDaemonPortWarning(settings, daemon));
   // With no planned launch, the harness is not known: Claude's state is the problem above, and pi's is said here.
   if ((options.harness ?? null) === null && !problems.some((problem) => problem.code === "E_BACKEND_UNREACHABLE")) warnings.push(...await piWarnings(settings, { server, bb, http: options.http, deadline: options.deadline, hostId }));
@@ -418,7 +426,7 @@ export function plannedLaunchFindings(planned, { sandboxedModes = false, setting
     // that is the whole answer, as it is the launch's own first refusal.
     const notOffered = modeRefusal(mode, planned.harness, { sandboxedModes });
     if (notOffered !== null) return { problems: [{ ...notOffered, status: "needs-configuration" }], warnings };
-    allowances = planned.harness === "pi" ? null : readSandbox(planned.sandbox, { sandboxed: mode !== "full" });
+    allowances = startedBare(planned.harness) ? null : readSandbox(planned.sandbox, { sandboxed: mode !== "full" });
   } catch (error) {
     if (!(error instanceof ProviderError)) throw error;
     return { problems: [{ code: error.code, message: error.message, status: "needs-configuration" }], warnings };
@@ -426,6 +434,9 @@ export function plannedLaunchFindings(planned, { sandboxedModes = false, setting
   // A planned pi launch that got here runs in full mode, and bb's pi has no sandbox: nothing
   // of the allowances, the deny rules or the gaps is said of it.
   if (planned.harness === "pi") return { problems, warnings };
+  // A planned Codex launch the same, and it is told what this provider cannot do for a
+  // Codex thread: said before the launch, since nothing would say it after.
+  if (planned.harness === "codex") return { problems, warnings: [...warnings, { ...CODEX_LIMITS }] };
   const refusal = sandboxRefusal(mode, allowances);
   if (refusal !== null) problems.push({ ...refusal, status: refusal.code === "E_BACKEND_SANDBOX_UNAVAILABLE" ? "unavailable" : "needs-configuration" });
   else if (allowances.unavailable !== null) {

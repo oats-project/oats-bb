@@ -4,7 +4,7 @@ import { isAbsolute } from "node:path";
 import { sandboxDeny } from "./deny.mjs";
 import { bbClient, nothingHappened } from "./bb.mjs";
 import { readLaunchEnv, readSandbox, readUnset, snapshotLaunchSettings, withPathPrepend, writeLaunchSettings } from "./local-settings.mjs";
-import { BB_PROVIDER, harnessRefusal, modeRefusal, permissionMode, sandboxRefusal } from "./mode.mjs";
+import { BB_PROVIDER, harnessRefusal, modeRefusal, permissionMode, sandboxRefusal, startedBare } from "./mode.mjs";
 import { InDoubt, ProviderError, bounded, fail, isObject, someOf } from "./errors.mjs";
 import { piLaunchEnv, piPathRefusal, removePiEnv, sharedProjectRefusal, writeProjectEnv } from "./project-env.mjs";
 import { piListMayBeOld, piListMayBePartial } from "./pi-config.mjs";
@@ -66,10 +66,19 @@ function readInput(input) {
  *
  *  A pi launch (`harness` "pi") is the same launch with bb's pi provider, and nothing of
  *  Claude's: no launch argument is carried, the mode is full, and the home's `.claude` is
- *  neither read nor written. */
+ *  neither read nor written.
+ *
+ *  A Codex launch (`harness` "codex") is a pi launch with bb's codex provider, less what
+ *  is pi's own: the same four variables in the project's env (bb hands them to the
+ *  commands Codex runs, as Codex's shell environment policy; Codex itself is started by
+ *  the PATH of bb's own process, so no PATH is checked here), no launch argument, full
+ *  mode, nothing of Claude's. Its model goes to bb as it is written: bb resolves it when
+ *  the thread starts, and nothing here checks it. */
 export async function launch(input, settings, { deadline, env = process.env, spawnTimeoutMs, sandboxedModes = false, warn = warnOnStderr, now = Date.now } = {}) {
   const { home, instance, harness, model, promptFile, previous } = readInput(input);
   const pi = harness === "pi";
+  // pi and Codex: bb starts them with nothing of the launch's but prompt, model and mode.
+  const bare = startedBare(harness);
   const mode = permissionMode(input.args, input.yolo, harness);
   // Before anything else is read or started: a mode the command does not launch in (not
   // offered), or one bb's pi does not have.
@@ -82,8 +91,8 @@ export async function launch(input, settings, { deadline, env = process.env, spa
   // before that says nothing of "this pi thread". One that bb then refuses, at the env or at
   // the spawn, has said it.)
   const envNotes = [];
-  const launchEnv = pi ? piLaunchEnv(input.env, input.pathPrepend, env.PATH, home, (message) => envNotes.push(message)) : withPathPrepend(readLaunchEnv(input.env), input.pathPrepend, env.PATH);
-  const unset = pi ? [] : readUnset(input.unset, launchEnv);
+  const launchEnv = bare ? piLaunchEnv(input.env, input.pathPrepend, env.PATH, home, (message) => envNotes.push(message), harness === "codex" ? "Codex" : "pi") : withPathPrepend(readLaunchEnv(input.env), input.pathPrepend, env.PATH);
+  const unset = bare ? [] : readUnset(input.unset, launchEnv);
   // bb starts `pi` by the PATH the launch gives the thread: one with no pi on it would
   // answer a thread that ends at once.
   const noPi = pi ? piPathRefusal(launchEnv.PATH) : null;
@@ -96,9 +105,9 @@ export async function launch(input, settings, { deadline, env = process.env, spa
   // bb's full mode has no sandbox: nothing is written for it (and what an earlier,
   // sandboxed launch wrote is removed).
   // (Not read for pi: bb's pi has no sandbox, and its one mode is full.)
-  const allowances = pi ? null : readSandbox(input.sandbox, { sandboxed: mode !== "full" });
+  const allowances = bare ? null : readSandbox(input.sandbox, { sandboxed: mode !== "full" });
   const sandbox = mode === "full" ? null : allowances;
-  const refusal = pi ? null : sandboxRefusal(mode, allowances);
+  const refusal = bare ? null : sandboxRefusal(mode, allowances);
   if (refusal !== null) throw fail(refusal.code, refusal.message);
   if (!existsSync(home)) throw fail("E_SESSION_START_FAILED", `the home ${home} does not exist`);
   if (!existsSync(promptFile)) throw fail("E_SESSION_START_FAILED", `the prompt file ${promptFile} does not exist`);
@@ -111,7 +120,7 @@ export async function launch(input, settings, { deadline, env = process.env, spa
   // .claude that is a link): found now, before anything in bb changes.
   // (A pi launch writes nothing of Claude's, and does not look at it.)
   const settingsToWrite = { env: launchEnv, unset, sandbox, deny };
-  if (!pi) writeLaunchSettings(home, { ...settingsToWrite, dryRun: true });
+  if (!bare) writeLaunchSettings(home, { ...settingsToWrite, dryRun: true });
 
   const { problems, server, bb: reader } = await backendProblems(settings, { deadline, env, harness });
   if (problems.length > 0) {
@@ -140,7 +149,7 @@ export async function launch(input, settings, { deadline, env = process.env, spa
   const replaced = live.find((thread) => thread.id === previousId) ?? null;
   // One home, one bb project, and for pi one project, one home: what the launch writes
   // into the project's env reaches every thread of it.
-  const shared = pi ? sharedProjectRefusal(mine.find((candidate) => candidate.id === previous?.projectId) ?? mine[0] ?? null, home) : null;
+  const shared = bare ? sharedProjectRefusal(mine.find((candidate) => candidate.id === previous?.projectId) ?? mine[0] ?? null, home) : null;
   if (shared !== null) throw fail(shared.code, shared.message);
   if (replaced && (!isSettled(replaced) || hasQueuedWork(replaced))) {
     throw fail("E_SESSION_START_FAILED", `the home's bb thread ${replaced.id} is still ${isSettled(replaced) ? `${replaced.status} with a turn bb holds in line` : replaced.status}: stop it (oats instance stop ${instance}) before starting again`);
@@ -171,7 +180,7 @@ export async function launch(input, settings, { deadline, env = process.env, spa
   const known = new Set([...live.map((candidate) => candidate.id), ...archivedNow.map((candidate) => candidate.id), ...(previousId ? [previousId] : [])]);
   // And the launch's own files in the home as they stand, to put back should it end in a
   // refusal: read here, by the confined read, before anything is changed.
-  const restoreSettings = pi ? () => {} : snapshotLaunchSettings(home);
+  const restoreSettings = bare ? () => {} : snapshotLaunchSettings(home);
 
   // Then the changes, and from the first one that MAY have happened a failure is no longer
   // a refusal: the kernel reads a refusal as "nothing happened" and may drop its record
@@ -221,7 +230,7 @@ export async function launch(input, settings, { deadline, env = process.env, spa
     // A pi launch's env goes into the env of the home's bb project, which is then exactly
     // this launch's. It reaches no process before the spawn, and the next launch rewrites
     // it whole, so a launch refused after it is still a refusal: nothing was started.
-    if (pi) {
+    if (bare) {
       for (const message of envNotes) warn(message);
       await writeProjectEnv(bb, project.id, launchEnv);
     }
@@ -230,7 +239,7 @@ export async function launch(input, settings, { deadline, env = process.env, spa
     // `claude` by a project PATH: one composed for pi may hold no claude ("bb could not find
     // the Claude Code CLI"). A project this launch made holds none.
     else if (existing) await removePiEnv(bb, project.id);
-    try { if (!pi) writeLaunchSettings(home, settingsToWrite); }
+    try { if (!bare) writeLaunchSettings(home, settingsToWrite); }
     catch (error) {
       if (effect === null) {
         try { restoreSettings(); }

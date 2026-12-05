@@ -361,9 +361,9 @@ for (const [name, extra, mode] of [
 
 test("a harness the provider does not run: E_BACKEND_HARNESS, bb never called", async (t) => {
   const { bb, run } = await setup(t);
-  const answer = await run({ harness: "codex" });
+  const answer = await run({ harness: "gemini" });
   assert.equal(answer.error.code, "E_BACKEND_HARNESS");
-  assert.match(answer.error.message, /claude and pi only, not "codex"/);
+  assert.match(answer.error.message, /claude, pi and codex only, not "gemini"/);
   assert.deepEqual(bb.calls(), []);
 });
 

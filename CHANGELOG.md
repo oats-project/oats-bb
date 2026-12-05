@@ -4,6 +4,7 @@
 
 ### The session provider
 
+- **Codex is a harness** (`harnesses: ["claude", "pi", "codex"]`). A soul with `launch: { harness: codex, model: gpt-6.2-astra }` runs as a thread of bb's codex provider, in full mode, with the four variables of a pi launch in the home's bb project env and no launch argument. bb's Codex must be signed in on the deployment's machine: readiness and the launch refuse with bb's word and its login command. Not yet run against a signed-in Codex: unit tests only. What the provider cannot tell of a Codex thread it says instead of guessing: at rest it reads `running: null`, a thread in `error` is `E_SESSION_UNAVAILABLE` until it is told in bb or the instance is stopped and started, a home stopped with the host is not brought back by itself, and the model is not checked. README, "Codex".
 - **A bb server with several machines.** Readiness, and the checks a launch runs first, ask bb for the provider state of the machine the deployment's host daemon is on (`&hostId=`), not for the server's own machine. On a server whose own machine runs no threads, a deployment on another machine was refused with "bb reports its claude-code provider as not_installed". A bb that answers nothing for a machine is asked the plain question, as before.
 
 ## 0.8.0

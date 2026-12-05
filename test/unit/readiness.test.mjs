@@ -61,7 +61,7 @@ test("the check of a planned launch that is not in full mode: E_BACKEND_SANDBOXE
     }
     // A launch the provider would refuse for its argument or its harness says that, as before.
     assert.deepEqual((await check(target, { harness: "claude", yolo: true, args: ["--permission-mode", "auto"] })).result.problems.map((p) => p.code), ["E_BACKEND_LAUNCH_ARG"]);
-    assert.deepEqual((await check(target, { harness: "codex", yolo: false, args: [] })).result.problems.map((p) => p.code), ["E_BACKEND_HARNESS"]);
+    assert.deepEqual((await check(target, { harness: "gemini", yolo: false, args: [] })).result.problems.map((p) => p.code), ["E_BACKEND_HARNESS"]);
   }
 });
 
@@ -87,7 +87,7 @@ test("the check of a planned launch for a home that does not exist yet answers a
     [{ harness: "claude", yolo: null, args: [] }, "needs-configuration", ["E_BACKEND_SANDBOXED_MODE"]],
     [{ harness: "claude", yolo: null, args: ["--permission-mode", "auto"] }, "needs-configuration", ["E_BACKEND_SANDBOXED_MODE"]],
     // Every other refusal of a planned launch.
-    [{ harness: "codex", yolo: true, args: [] }, "needs-configuration", ["E_BACKEND_HARNESS"]],
+    [{ harness: "gemini", yolo: true, args: [] }, "needs-configuration", ["E_BACKEND_HARNESS"]],
     [{ harness: "claude", yolo: true, args: ["--permission-mode", "auto"] }, "needs-configuration", ["E_BACKEND_LAUNCH_ARG"]],
   ];
   for (const [launch, status, problems] of expected) {

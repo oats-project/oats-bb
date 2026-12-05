@@ -387,7 +387,11 @@ test("the process look reads each process's thread id and names, as bb-app 0.50.
   assert.equal(has("thr_bare", "pi"), false, "a process whose name cannot be read is not taken for the harness");
   assert.equal(has("thr_none", "pi"), false);
   // A provider of bb's whose harness this module does not know: either name.
-  assert.equal(has("thr_claude", "codex"), true);
+  assert.equal(has("thr_claude", "acp"), true);
+  // bb's Codex is started with nothing that names its thread: whether it lives cannot be
+  // told, whatever process carries the id, and no answer is guessed.
+  assert.throws(() => has("thr_claude", "codex"), (error) => error.code === "E_SESSION_UNAVAILABLE" && /cannot be told/.test(error.message) && /bb thread tell/.test(error.message) && /oats instance stop/.test(error.message));
+  assert.throws(() => has("thr_none", "codex"), (error) => error.code === "E_SESSION_UNAVAILABLE", "nor that it does not live");
   assert.equal(has("thr_stray", undefined), false);
   // Whether a thread's harness works in a home: the harness itself, by its name, with the
   // thread's id, whose working directory is exactly that home.
@@ -404,7 +408,9 @@ test("the process look reads each process's thread id and names, as bb-app 0.50.
   assert.equal(runsIn("thr_nostat", "pi", home), null, "nor where its own parent cannot be read");
   assert.equal(runsIn("thr_orphan", "pi", elsewhere), false, "a harness that is not in the home decides nothing for it");
   assert.equal(runsIn("thr_orphan_and_own", "pi", home), true, "bb's own harness counts, whatever else is there");
-  assert.equal(runsIn("thr_codex", "codex", home), UNRECOGNISED, "bb's runner for the thread's own provider, and no other's: a provider this module does not know is no exception");
+  assert.equal(runsIn("thr_codex", "acp", home), UNRECOGNISED, "bb's runner for the thread's own provider, and no other's: a provider this module does not know is no exception");
+  assert.equal(runsIn("thr_codex", "codex", home), null, "a Codex thread: it cannot be told, with a harness-named process of its id in the home");
+  assert.equal(runsIn("thr_none", "codex", home), null, "and with none: never false, which would say the home does not run");
   assert.equal(has("thr_detached", "pi"), true, "whether a harness lives (a thread in error) is asked of the name and the id alone, as before");
   assert.equal(runsIn("thr_pi", "pi", elsewhere), false, "not in another directory");
   assert.equal(runsIn("thr_pi", "pi", dir), false, "nor in the home's parent");

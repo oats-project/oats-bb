@@ -18,6 +18,12 @@
 // credential must never land in bb's database, and no rule over names could promise that
 // (nothing marks a launch env name as holding no secret).
 //
+// A Codex launch carries the same four names the same way (bb hands a project's env to the
+// commands Codex runs, as Codex's shell environment policy: `shell_environment_policy.set`),
+// for the same reason: bb starts Codex itself, and nothing of the home sets its environment.
+// What is said of a pi launch below holds for a Codex one, but for the check of the PATH
+// (piPathRefusal): bb starts `codex` by the PATH of its own process, never the project's.
+//
 // The home's bb project is the provider's (it makes it, rooted at the home), and so is its
 // env, whole: a pi launch makes it exactly those names, removing every other one; the
 // retire hook and a move to another backend remove all of it. A Claude launch of the same
@@ -76,8 +82,9 @@ function pathInHome(value, home) {
  *  - a launch configuration's, a secret one's, or one of a source this provider does not
  *    know: refused by name (E_BACKEND_LAUNCH_ENV). A person asked for it and it cannot
  *    reach pi; left out, it would look like a setting that works.
- *  The value is never part of a message. */
-export function piLaunchEnv(env, pathPrepend, ambientPath, home = null, note = () => {}) {
+ *  The value is never part of a message. `who`: how a message names the harness (pi, or
+ *  Codex, whose launch carries the same). */
+export function piLaunchEnv(env, pathPrepend, ambientPath, home = null, note = () => {}, who = "pi") {
   if (env !== undefined && env !== null && !Array.isArray(env)) throw fail("E_BACKEND_LAUNCH_ENV", "the launch env must be a list of {name, value, source}");
   const out = {};
   const seen = new Set();
@@ -104,10 +111,10 @@ export function piLaunchEnv(env, pathPrepend, ambientPath, home = null, note = (
     // OATS's own additions: left out, whatever they hold (a secret mark included: it is
     // then simply not written anywhere).
     if (ownSource) {
-      if (entry.name === IDENTITY_HOME) note(`${IDENTITY_HOME} is not carried to this pi thread: it is carried only where a capability names with it, not marked secret, a path that is the home or inside it, written plainly. The agent's aw will look for its identity in the directory it runs in (the home's .aw); a seat whose identity is elsewhere, as a grant seat's is, will receive its mail and not be able to send`);
+      if (entry.name === IDENTITY_HOME) note(`${IDENTITY_HOME} is not carried to this ${who} thread: it is carried only where a capability names with it, not marked secret, a path that is the home or inside it, written plainly. The agent's aw will look for its identity in the directory it runs in (the home's .aw); a seat whose identity is elsewhere, as a grant seat's is, will receive its mail and not be able to send`);
       continue;
     }
-    throw fail("E_BACKEND_LAUNCH_ENV", `the launch sets ${entry.name}${from}, and the bb backend carries nothing of a launch's environment to a pi thread but OATS_INSTANCE, OATS_INSTANCE_HOME, PATH and a capability's AWEB_IDENTITY_HOME: bb would keep it in its database, where a credential must never land. Remove it from the launch; what pi needs of this host belongs in the bb server's own environment`);
+    throw fail("E_BACKEND_LAUNCH_ENV", `the launch sets ${entry.name}${from}, and the bb backend carries nothing of a launch's environment to a ${who} thread but OATS_INSTANCE, OATS_INSTANCE_HOME, PATH and a capability's AWEB_IDENTITY_HOME: bb would keep it in its database, where a credential must never land. Remove it from the launch; what pi needs of this host belongs in the bb server's own environment`);
   }
   return withPathPrepend(out, pathPrepend, ambientPath);
 }
@@ -159,7 +166,7 @@ export function sharedProjectRefusal(project, home) {
   const roots = (project.sources ?? []).filter((source) => isObject(source) && typeof source.path === "string").map((source) => source.path);
   const others = roots.filter((root) => !samePath(root, home));
   if (others.length === 0) return null;
-  return { code: "E_SESSION_START_FAILED", message: `bb project ${project.id} is rooted at this home and at ${others.length > 1 ? `${others.length} other directories` : "another directory"}: one home is one bb project, and a pi launch writes the home's env into its project, where every thread of the project would get it. Remove the other root${others.length > 1 ? "s" : ""} from that project in bb, or archive its threads and delete it so that the launch makes a new one. Nothing was started. Also rooted at: ${someOf(others, 3)}` };
+  return { code: "E_SESSION_START_FAILED", message: `bb project ${project.id} is rooted at this home and at ${others.length > 1 ? `${others.length} other directories` : "another directory"}: one home is one bb project, and a pi or Codex launch writes the home's env into its project, where every thread of the project would get it. Remove the other root${others.length > 1 ? "s" : ""} from that project in bb, or archive its threads and delete it so that the launch makes a new one. Nothing was started. Also rooted at: ${someOf(others, 3)}` };
 }
 
 /** Make the project's env exactly this launch's: every name bb holds for the project that

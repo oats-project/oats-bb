@@ -70,15 +70,21 @@ export default [
       check(JSON.parse(sentences).some((sentence) => / does not run: /.test(sentence)) && JSON.parse(sentences).length <= 6, `${at} a problem is one sentence that says what and why`, sentences);
       const acts = await page.evaluate(`JSON.stringify([...document.querySelectorAll(${q("oats-problem")})].map((row) => row.querySelectorAll("button").length))`);
       check(JSON.parse(acts).every((count) => count === 1), `${at} and each has one act`, acts);
+      // Before "Show all N": every automation that failed, needs you or runs, then up to 6 in all; the runs are folded to their heading.
+      const rows = await page.evaluate(`JSON.stringify([[...document.querySelectorAll(${q("oats-agents-automation")})].map((r) => r.dataset.state), document.querySelectorAll(${q("oats-agents-run")}).length, (document.querySelector(${q("oats-agents-automations-all")})?.innerText ?? "").trim()])`);
+      const [states, runsFolded, all] = JSON.parse(rows);
+      const urgent = states.filter((state) => ["failed", "needs-you", "running"].includes(state)).length;
+      check(states.length >= 6 && (states.length === 6 || urgent === states.length) && runsFolded === 0 && /^Show all \d+$/.test(all), `${at} a long list shows what is not right and a few more, then "Show all N"; Recent runs is folded to its heading`, rows);
+      await page.evaluate(`document.querySelector(${q("oats-agents-automations-all")}).click()`);
+      await page.evaluate(`document.querySelector(${q("oats-agents-runs-toggle")}).click()`);
+      const opened = await page.evaluate(`document.querySelectorAll(${q("oats-agents-run")}).length`);
+      check(opened === 8, `${at} a press on Recent runs opens it: its first 8 rows`, String(opened));
       const row = `document.querySelector('${testId("oats-agents-automation")}[data-id="oats-real/nightly-digest"]')`;
       const digest = await page.evaluate(`JSON.stringify(["open", "when", "for", "last"].map((part) => (${row}?.querySelector('[data-testid="oats-agents-automation-' + part + '"]')?.innerText ?? "").trim()))`);
       const said = JSON.parse(digest);
       check(said[0] === "Nightly digest" && said[1] === "Daily 07:00" && said[2] === "Jonathan" && / · Done$/.test(said[3]), `${at} an automation's row says its name, when it runs in words, for whom and how its last run ended`, digest);
       const listText = await page.evaluate(text("oats-agents-automations"));
       check(!/\*\/\d+|\d+ \d+ \* \*|local\/|oats-real\/|Scheduler|Off here|Not trusted here/.test(listText), `${at} with no cron text, no id and no chip`, listText.slice(0, 200));
-      const rows = await page.evaluate(`JSON.stringify([document.querySelectorAll(${q("oats-agents-automation")}).length, document.querySelectorAll(${q("oats-agents-run")}).length, (document.querySelector(${q("oats-agents-automations-all")})?.innerText ?? "").trim()])`);
-      const [automations, runs, all] = JSON.parse(rows);
-      check(automations === 12 && runs === 8 && /^Show all \d+$/.test(all), `${at} a long list shows its first rows (12 automations, 8 runs) and "Show all N"`, rows);
       const wide = await page.evaluate(`document.documentElement.scrollWidth <= window.innerWidth + 1 && ${JSON.stringify(SECTIONS)}.flatMap((id) => [...(document.querySelector('[data-testid="' + id + '"]')?.querySelectorAll("*") ?? [])]).every((e) => e.getBoundingClientRect().right <= window.innerWidth + 1)`);
       check(wide === true, `${at} and nothing of the page runs off the screen's width`, String(wide));
       await page.shot(`quiet-${viewport.name}-entry`, { targets: true });
